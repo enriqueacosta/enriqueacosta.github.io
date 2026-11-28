@@ -14,15 +14,18 @@ const cv = document.getElementById('c'), g = cv.getContext('2d');
 // to fit it, an angle's sector with it, while the pens, dots and letters keep their
 // sizes on the screen.
 // A canvas wider than its figure, with empty room at the sides, says how wide the
-// figure is, <canvas data-figure-width="480">.  A narrower screen then shows the
-// middle of the canvas, its sides cut off (cut px each), the figure at its full size
-// until the screen is narrower than the figure, and only then scaled to fit.
+// figure is, <canvas data-figure-width="480">, and where its middle is when that is
+// not the canvas's, data-figure-centre="330", px from the left.  A narrower screen
+// then shows that part of the canvas, the rest cut off (cut px on the left), the
+// figure at its full size until the screen is narrower than the figure, and only
+// then scaled to fit.
 const W0 = cv.width, H0 = cv.height, dpr = window.devicePixelRatio || 1;
-const figureWidth = +cv.dataset.figureWidth || W0;
+const figureWidth = +cv.dataset.figureWidth || W0, figureCentre = +cv.dataset.figureCentre || W0 / 2;
 let W = W0, Ht = H0, fit = 1, cut = 0;
 function resize() {
   W = Math.min(W0, cv.parentElement.clientWidth); fit = Math.min(1, W / figureWidth); Ht = H0 * fit;
-  cut = (W0 * fit - W) / 2;
+  // the part shown stays within the canvas
+  cut = Math.max(0, Math.min(W0 * fit - W, figureCentre * fit - W / 2));
   cv.width = W * dpr; cv.height = Ht * dpr;
   cv.style.width = W + 'px'; cv.style.height = Ht + 'px';
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
