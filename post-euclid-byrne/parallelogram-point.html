@@ -1,0 +1,110 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Point in a Parallelogram</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the equation in two rows, each area under its shape */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>A Point in a Parallelogram</h1>
+  <p class="statement">Join any point <span id="g-x"></span> inside a parallelogram to its four corners. The two
+  triangles on opposite sides always make half the parallelogram:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the point, or the corners of the parallelogram.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 90, OX = 200, OY = 420;            // px per unit, where B sits on the canvas
+// three corners of the parallelogram (the fourth follows), and the point, held as how far it is across and up
+const init = { A: [1.55, 3.3], B: [0, 0], C: [4.5, 0], X: [0.65, 0.75] };
+let P = JSON.parse(JSON.stringify(init));
+const corners = () => { const { A, B, C } = P; return { A, B, C, D: add(A, sub(C, B)) }; };
+const point = () => { const { A, B, C } = P, [s, t] = P.X; return add(B, add(mul(sub(C, B), s), mul(sub(A, B), t))); };
+handleAt = k => k === 'X' ? point() : P[k];
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+
+function draw() {
+  const { A, B, C, D } = corners(), X = point();
+  g.clearRect(0, 0, W, Ht);
+  set('g-x', refDot(PAPER));
+
+  // the triangles on opposite sides in one colour: red on AB and CD, blue on BC and DA; BC and DA yellow
+  poly([X, A, B], RED); poly([X, C, D], RED); poly([X, B, C], BLUE); poly([X, D, A], BLUE);
+  seg(X, A, BLK, THIN); seg(X, B, BLK, THIN); seg(X, C, BLK, THIN); seg(X, D, BLK, THIN);
+  seg(A, B, BLK, PEN); seg(B, C, YEL, PEN); seg(C, D, BLK, PEN); seg(D, A, YEL, PEN);
+  disc(X, '#fff');
+
+  for (const k of Object.keys(P)) { const t = toS(handleAt(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D]]) label(t, p, X);
+    label('P', X, add(X, [0, -0.5]));
+  }
+
+  // the display: each shape to scale, its area under it
+  const tri = (p, q, col) => refFilledPoly([X, p, q], col, { toScale: true });
+  const whole = refFilledPolys([[[X, A, B], RED], [[X, C, D], RED], [[X, B, C], BLUE], [[X, D, A], BLUE]], { toScale: true });
+  const n = x => x.toFixed(2), cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+    const glyphs = [tri(A, B, RED), '+', tri(C, D, RED), '=', tri(B, C, BLUE), '+', tri(D, A, BLUE), '=', '½', whole];
+  const nums = [n(area([X, A, B])), '+', n(area([X, C, D])), '=', n(area([X, B, C])), '+', n(area([X, D, A])), '=', '½', n(area([A, B, C, D]))];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+}
+
+// dragging: a corner moves alone, the point keeping its place across and up; the point stays inside
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'X') {
+      // across and up: w = B + s (C - B) + t (A - B)
+      const { A, B, C } = P, u = sub(C, B), v = sub(A, B), d = sub(w, B), det = cross(u, v);
+      const clamp = z => Math.min(0.97, Math.max(0.03, z));
+      P.X = [clamp(cross(d, v) / det), clamp(cross(u, d) / det)];
+    } else P[drag] = w;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Tangent</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each number under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Tangent</h1>
+  <p class="credit">Euclid, Elements III.18, c. 300 BC</p>
+  <p class="statement">Let <span class="g-ab"></span> be the tangent to a circle at <span class="g-t"></span>.
+  Then the radius <span id="g-ot"></span> joining the centre <span id="g-o"></span> of the circle to
+  <span class="g-t"></span> is perpendicular to <span class="g-ab"></span>:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the point of contact round the circle, or the circle's edge to size it.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 450, OY = 270;           // px per unit, where the centre starts
+// the centre O, fixed; R on the circle (its radius), and T where the tangent touches, kept on the circle
+const O = [0, 0];
+const init = { R: [-1.6, 0], T: [0.9, 1.3] };
+let P = JSON.parse(JSON.stringify(init));
+const onCircle = k => { const r = len(sub(P.R, O)), d = sub(P[k], O); P[k] = add(O, mul(d, r / (len(d) || 1))); };
+onCircle('T');
+
+function draw() {
+  const { R, T } = P;
+  const r = len(sub(R, O)), u = mul(sub(T, O), 1 / r), v = [-u[1], u[0]];
+  // the tangent at T, at right angles to OT, long both ways; A and B its ends
+  const A = add(T, mul(v, 2.2)), B = add(T, mul(v, -2.2));
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED)); set('g-t', refDot(PAPER)); set('g-ot', refLine(O, T, BLUE)); set('g-o', refDot());
+
+  // the circle black; the tangent red; the radius to T blue; the angles at T yellow; the centre a black dot, the
+  // point of contact a white one
+  ring(O, r, BLK, PEN);
+  sector(T, A, O, YEL, 30); sector(T, O, B, YEL, 30);
+  seg(A, B, RED, PEN); seg(O, T, BLUE, PEN);
+  disc(O); disc(T, '#fff');
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('O', O, T); label('T', T, O);
+  }
+
+  // the display: the two angles at T, each as it lies in the figure
+  const n = x => x.toFixed(1) + '°', cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const glyphs = [refAngle(T, A, O, YEL), '=', refAngle(T, O, B, YEL), '=', '90°'];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+}
+
+// dragging: R sizes the circle; T slides round it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    P[drag] = w; onCircle('T');
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); onCircle('T'); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varignon's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Varignon's Theorem (1731)</h1>
+  <p class="credit">Pierre Varignon, published 1731 · the area, Coxeter and Greitzer, 1967</p>
+  <p class="statement">Join the middle points of the sides of any quadrilateral <span id="g-abcd"></span> in
+  order: the figure <span id="g-efgh"></span> they enclose is a parallelogram and, when no corner points inwards, has half the area of the quadrilateral.</p>
+  <canvas id="c" width="900" height="460"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the quadrilateral.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 130, OX = 200, OY = 430;           // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [1, 2.5], B: [0, 0], C: [3.6, 0.3], D: [2.4, 3.05] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+
+// twice the signed area of the polygon pts
+const area2 = pts => pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0);
+
+function draw() {
+  const { A, B, C, D } = P;
+  // the middle points E, F, G, H of AB, BC, CD, DA
+  const E = mid(A, B), F = mid(B, C), G = mid(C, D), H = mid(D, A);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the main page: the corner pairs red and blue, the parallelogram yellow
+  poly([E, B, F], RED); poly([G, D, H], RED); poly([H, A, E], BLUE); poly([F, C, G], BLUE);
+  poly([E, F, G, H], YEL);
+  // the diagonals black dashed, EC red dashed, the line the proof draws across EBC; the sides black; the parallelogram's sides blue by AC, red by BD
+  seg(A, C, BLK, PEN, DASH); seg(B, D, BLK, PEN, DASH); seg(E, C, RED, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, D, BLK, PEN); seg(D, A, BLK, PEN);
+  seg(E, F, BLUE, PEN); seg(G, H, BLUE, PEN); seg(F, G, RED, PEN); seg(H, E, RED, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), add(C, D)), 1 / 4);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F], ['G', G], ['H', H]]) label(t, p, O);
+  }
+  set('g-abcd', refPoly([A, B, C, D], BLK, { toScale: true }));
+  set('g-efgh', refFilledPoly([E, F, G, H], YEL, { toScale: true }));
+
+  // the corner pairs hold only while every corner points outwards: the sides crossing, or a corner pointing
+  // inwards (its own page), is noted
+  const [abc, bcd, cda, dab] = [[A, B, C], [B, C, D], [C, D, A], [D, A, B]].map(t => Math.sign(area2(t)));
+  const crossed = abc !== cda && bcd !== dab;
+  const inwards = !crossed && !(abc === bcd && bcd === cda && cda === dab);
+  document.getElementById('note').textContent = crossed ? 'The sides cross: the corner pairs overlap, and the halves are taken with signs.'
+    : inwards ? 'A corner points inwards: the area is shown on its own page.' : '';
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

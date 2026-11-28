@@ -1,0 +1,117 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitot's Theorem, Conversely</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the statement's glyphs, drawn from the figure as it lies */
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Pitot's Theorem, Conversely (1846)</h1>
+  <p class="credit">Jakob Steiner, 1846</p>
+  <p class="statement">If the opposite sides of a convex quadrilateral <span class="glyph" id="g-quad"></span> add up equally, a circle <span class="glyph" id="g-circle"></span> touches all four of its sides.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the points where the circle touches the sides.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 105, OX = 450, OY = 300;           // px per unit, where the circle's centre sits
+// the circle about O, of radius 1, and the points where it touches the four sides, by their angles, counter-
+// clockwise: on AB, BC, CD and DA, as on the book's page
+const O = [0, 0];
+const init = { ab: [140], bc: [270], cd: [10], da: [70] };
+let P = JSON.parse(JSON.stringify(init));
+const touch = k => [Math.cos(P[k][0] * Math.PI / 180), Math.sin(P[k][0] * Math.PI / 180)];
+handleAt = touch;
+const order = ['ab', 'bc', 'cd', 'da'];
+// the corner where the tangents at two points of contact meet
+const corner = (p, q) => { const m = mid(p, q), d = len(m); return mul(m, 1 / (d * d)); };
+const dist = (p, q) => len(sub(q, p));
+
+// the statement's glyphs, as the book's: the quadrilateral by its pieces in their colours, as it lies, and the circle a
+// thin ring
+set('g-circle', refCircle(BLK, { thin: true }));
+
+function draw() {
+  const ab = touch('ab'), bc = touch('bc'), cd = touch('cd'), da = touch('da');
+  const V = [corner(da, ab), corner(ab, bc), corner(bc, cd), corner(cd, da)];   // A, B, C, D
+  const names = ['A', 'B', 'C', 'D'];
+  const side = i => dist(V[i], V[(i + 1) % 4]);                                // AB, BC, CD, DA
+  // as the book's proof: the two shortest sides, which meet at a corner, D on the book's page; the pieces are cut
+  // from the other two, which meet at the corner opposite
+  const [s1, s2] = [0, 1, 2, 3].sort((i, j) => side(i) - side(j));
+  const d = (s1 + 1) % 4 === s2 ? s2 : s1;                                     // the shared corner: side i ends at i + 1
+  const k = (d + 2) % 4;
+  const at = i => V[((i % 4) + 4) % 4];
+  const prev = at(k - 1), apex = at(k), next = at(k + 1), opp = at(k + 2);
+  // on each longer side, from its far end, a piece equal to its shorter neighbour
+  const Pp = along(prev, apex, dist(prev, opp) / dist(prev, apex));
+  const Qp = along(next, apex, dist(next, opp) / dist(next, apex));
+  g.clearRect(0, 0, W, Ht);
+  set('g-quad', refLines([[prev, Pp, YEL], [Pp, apex, RED], [apex, Qp, RED],
+    [Qp, next, BLUE], [next, opp, BLUE], [opp, prev, YEL]], { scale: 1.2 }));
+
+  // as on the book's page: the circle thin; the triangle of the third sides thin; the equal sides of each
+  // triangle in one colour, yellow, red, blue, and its line to the centre dashed in that colour
+  ring(O, 1, BLK, THIN);
+  seg(opp, Pp, BLK, THIN); seg(Pp, Qp, BLK, THIN); seg(Qp, opp, BLK, THIN);
+  seg(prev, O, YEL, PEN, DASH); seg(apex, O, RED, PEN, DASH); seg(next, O, BLUE, PEN, DASH);
+  seg(prev, Pp, YEL, PEN); seg(opp, prev, YEL, PEN);
+  seg(Pp, apex, RED, PEN); seg(apex, Qp, RED, PEN);
+  seg(Qp, next, BLUE, PEN); seg(next, opp, BLUE, PEN);
+
+  for (const h of order) { const t = toS(touch(h)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    V.forEach((v, i) => label(names[i], v, O));
+    label('P', Pp, O); label('Q', Qp, O); label('O', O, apex);
+  }
+
+}
+
+// dragging a point of contact round the circle, kept between its neighbours so the quadrilateral stays closed
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of order) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y), a = (Math.atan2(w[1], w[0]) * 180 / Math.PI + 360) % 360, old = P[drag][0];
+    P[drag] = [a];
+    // every gap between neighbouring points of contact under a half turn, or the sides do not meet
+    const angles = order.map(k => P[k][0]);
+    const gaps = angles.map((t, i) => (angles[(i + 1) % 4] - t + 360) % 360);
+    if (gaps.some(gp => gp >= 165 || gp < 8) || Math.abs(gaps.reduce((s, x) => s + x, 0) - 360) > 1e-6) P[drag] = [old];
+    draw(); return;
+  }
+  cv.style.cursor = order.some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

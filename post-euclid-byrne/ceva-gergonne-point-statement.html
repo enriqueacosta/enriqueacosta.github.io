@@ -1,0 +1,95 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Gergonne Point</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Gergonne Point</h1>
+  <p class="credit">Named after Joseph Diez Gergonne</p>
+  <p class="statement">Join each corner of a triangle to the point where the circle <span id="g-circle"></span> inside it
+  touches the opposite side: the three resulting lines (<span id="g-ad"></span> <span id="g-be"></span> <span id="g-cf"></span>)
+  meet in one point <span id="g-g"></span>.</p>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 230, OY = 420;           // px per unit, where B sits on the canvas
+// the corners, as on the book's page
+const init = { A: [0.7, 2.75], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // I the centre of the circle inside, each corner weighted by the side opposite; D, E, F where the circle
+  // touches BC, CA, AB; G where the lines from the corners to them meet
+  const a = len(sub(C, B)), b = len(sub(A, C)), c = len(sub(B, A));
+  const I = mul(add(add(mul(A, a), mul(B, b)), mul(C, c)), 1 / (a + b + c));
+  const D = foot(I, B, C), E = foot(I, C, A), F = foot(I, A, B);
+  const G = meet(A, D, B, E);
+  g.clearRect(0, 0, W, Ht);
+  set('g-circle', refCircle(BLK, { thin: true }));
+  set('g-ad', refLine(A, D, BLK)); set('g-be', refLine(B, E, BLK)); set('g-cf', refLine(C, F, BLK));
+  set('g-g', refDot());
+
+  // as on the book's page: the circle thin; the two tangents from each corner one colour, red from A, blue from
+  // B, yellow from C; the three lines black; where they meet a dot
+  ring(I, len(sub(D, I)), BLK, THIN);
+  seg(A, D, BLK, PEN); seg(B, E, BLK, PEN); seg(C, F, BLK, PEN);
+  seg(A, F, RED, PEN); seg(E, A, RED, PEN);
+  seg(F, B, BLUE, PEN); seg(B, D, BLUE, PEN);
+  seg(D, C, YEL, PEN); seg(C, E, YEL, PEN);
+  disc(G);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F]]) label(t, p, I);
+    label('G', G, add(G, [0.3, 0.3]));
+  }
+}
+
+// dragging the corners, kept a triangle (not flat)
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const old = P[drag]; P[drag] = toW(x, y);
+    const { A, B, C } = P;
+    if (Math.abs(cross(sub(B, A), sub(C, A))) < 0.3) P[drag] = old;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

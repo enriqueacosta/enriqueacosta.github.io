@@ -1,0 +1,152 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feynman's Triangle, a Corollary, Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* each equation in two rows, each area or length under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; }
+  .display .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .cut { margin: 0 auto 0.8em; }
+  .cut input { display: block; width: 36em; max-width: 100%; margin: 0.4em auto 0; }
+  .cut .num { font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Feynman's Triangle, a Corollary</h1>
+  <p class="credit">a corollary to Robert Potts, 1859</p>
+  <p class="statement">In Feynman's triangle, the following six triangles around the enclosed triangle
+  <span class="g-xyz"></span> all have the same area:</p>
+  <div><div class="display" id="areas"></div></div>
+  <p class="statement">and the lines enclosing the triangle <span class="g-xyz"></span> cut each other in two equal
+  pieces and one third of each,</p>
+  <div><div class="display" id="lengths"></div></div>
+  <div class="cut">Cut each side <span class="num" id="kval"></span> of the way along instead:
+    <input type="range" id="k" min="2" max="8" step="0.01" value="3"></div>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle, or move the cut.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 105, OX = 240, OY = 460;           // px per unit, where B sits on the canvas
+// the corners, as on the book's page
+const init = { A: [1.1, 3.2], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function fill(pts, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(...toS(pts[0]));
+  for (const p of pts.slice(1)) g.lineTo(...toS(p));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const { A, B, C } = P, k = +document.getElementById('k').value, t = 1 / k;
+  // each side cut going round, one k-th of the way along (k = 3: at its third): D on BC, E on CA, F on AB;
+  // the lines cross in X, Y, Z (the book's P, Q, R: P is taken by the handles)
+  const D = along(B, C, t), E = along(C, A, t), F = along(A, B, t);
+  const X = meet(A, D, B, E), Y = meet(B, E, C, F), Z = meet(C, F, A, D);
+  g.clearRect(0, 0, W, Ht);
+  set('g-xyz', refFilledPoly([X, Y, Z], BLK));
+
+  // as on the book's page: the enclosed triangle black, the six about it in pairs, each pair one colour and
+  // cut in two by a dashed line from a corner; AD blue to R, blue dashed to P, yellow to D; BC red, its third dashed
+  const seven = [[[X, Y, Z], BLK], [[B, C, X], BLUE], [[X, C, Y], BLUE], [[C, A, Y], YEL],
+                 [[A, Y, Z], YEL], [[A, B, Z], RED], [[Z, B, X], RED]];
+  for (const [pts, col] of seven) fill(pts, col);
+  seg(B, E, BLK, PEN); seg(C, F, BLK, PEN);
+  seg(A, Y, BLK, PEN, DASH); seg(B, Z, BLK, PEN, DASH); seg(C, X, BLK, PEN, DASH);
+  seg(A, Z, BLUE, PEN); seg(Z, X, BLUE, PEN, DASH); seg(X, D, YEL, PEN);
+  seg(A, B, BLK, PEN); seg(C, A, BLK, PEN);
+  seg(B, D, RED, PEN, DASH); seg(D, C, RED, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O);
+    label('D', D, O); label('E', E, O); label('F', F, O);
+    label('P', X, O); label('Q', Y, O); label('R', Z, O);
+  }
+
+  // the numbers only at a whole cut, 1/2, 1/3, 1/4 …, where the slider snaps; between, the figure moves alone;
+  // only at 1/3 are they all equal
+  const whole = Number.isInteger(k);
+  document.getElementById('kval').textContent = whole ? `1/${k}` : '…';
+  const n = x => x.toFixed(2), cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const show = (id, glyphs, nums) => {
+    const el = document.getElementById(id);
+    el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+    el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+  };
+
+  // the areas: the enclosed black triangle at the plain size, the six coloured ones round it at twice that
+  const shape = (pts, col) => refFilledPoly(pts, col, { scale: col === BLK ? 1 : 2 });
+  const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+  // the = only where the seven are equal (at 1/3); at a whole cut, under each of the six its area as a multiple
+  // of the black, none while the black is gone (at 1/2)
+  const black = area(seven[0][0]), areas = seven.map(([pts]) => area(pts));
+  const equal = areas.every(a => Math.abs(a - black) < 1e-9 * area([A, B, C]));
+  // a hidden = keeps its room, so the triangles do not move when the signs appear
+  const sign = equal ? '=' : '<span style="visibility: hidden">=</span>';
+  const glyphs = seven.flatMap(([pts, col], i) => i ? [sign, shape(pts, col)] : [shape(pts, col)]);
+  const ratio = i => whole && black > 1e-9 * area([A, B, C]) ? `${n(areas[i] / black)} ${refFilledPoly([X, Y, Z], BLK, { scale: 0.5 })}` : '';
+  show('areas', glyphs, ['&nbsp;', ...seven.slice(1).flatMap((_, i) => ['', ratio(i + 1)])]);
+
+  // the lengths along AD, AR and RP each as a multiple of PD, one to a row; the numbers only at a whole cut, a
+  // hidden one keeping their room between
+  const ar = len(sub(Z, A)), rp = len(sub(X, Z)), pd = len(sub(D, X));
+  const times = x => whole ? n(x / pd) : '<span style="visibility: hidden">0.00</span>';
+  const pd1 = refLine(X, D, YEL);
+  const rows = [[refLine(A, Z, BLUE), '=', times(ar), pd1], [refLine(Z, X, BLUE, { dash: true }), '=', times(rp), pd1]];
+  const el = document.getElementById('lengths');
+  el.style.gridTemplateColumns = 'repeat(4, auto)';
+  el.innerHTML = rows.flat().map((x, i) => cell(x, i % 4 === 2 ? 'num' : '')).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+// the slider snaps to a whole cut when near one
+document.getElementById('k').oninput = e => {
+  const v = +e.target.value, s = Math.round(v);
+  if (Math.abs(v - s) < 0.1) e.target.value = s;
+  draw();
+};
+document.getElementById('reset').onclick = () => {
+  P = JSON.parse(JSON.stringify(init)); document.getElementById('k').value = 3; draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Line Across Parallels</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; align-items: center; justify-items: center; margin: 0 auto 0.6em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>A Line Across Parallels</h1>
+  <p class="credit">Euclid, Elements I.29, c. 300 BC</p>
+  <p class="statement">When a line crosses two parallel lines, the alternate angles are equal:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Drag the upper line to move it, the end of the lower line to turn both, and the end of the line across to
+    turn it.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 450, OY = 360;           // px per unit, where Q sits on the canvas
+// Q on the lower line, L the handle that turns both lines, U a point the upper line passes through, T the
+// handle that turns the line across, through Q
+const init = { Q: [0, 0], L: [3.5, 0], U: [0.6, 2.4], T: [1.4, 3.6] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { Q, L, U, T } = P;
+  const u = mul(sub(L, Q), 1 / len(sub(L, Q)));
+  // the two parallels, long both ways; P where the line across meets the upper one
+  const lo = [add(Q, mul(u, -4.2)), add(Q, mul(u, 4.2))];
+  const Pp = meet(Q, T, U, add(U, u));
+  const up = [add(Pp, mul(u, -4.2)), add(Pp, mul(u, 4.2))];
+  const t = mul(sub(Pp, Q), 1 / len(sub(Pp, Q)));
+  const across = [add(Q, mul(t, -1.3)), add(Pp, mul(t, 1.3))];
+  g.clearRect(0, 0, W, Ht);
+
+  // the alternate angles, each pair one colour: between the line across and the lower line forward at Q, and
+  // the upper line back at P, yellow; the other two blue
+  sector(Q, lo[1], Pp, YEL, 40); sector(Pp, up[0], Q, YEL, 40);
+  sector(Q, Pp, lo[0], BLUE, 40); sector(Pp, Q, up[1], BLUE, 40);
+  seg(...lo, BLK, 4); seg(...up, BLK, 4); seg(...across, RED, 4);
+
+  for (const [k, p] of [['Q', Q], ['L', L], ['U', U], ['T', T]]) { const s = toS(p); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const mid = along(Q, Pp, 0.5);
+    label('P', Pp, mid); label('Q', Q, mid);
+  }
+
+  // the display: the two pairs of alternate angles, as wedges at their true size
+  const wedge = (v, p, q, col, outline) => refAngle(v, p, q, col, { flat: true, outline });
+  const glyphs = [wedge(Q, lo[1], Pp, YEL), '=', wedge(Pp, up[0], Q, YEL), ',',
+    wedge(Q, Pp, lo[0], BLUE), '=', wedge(Pp, Q, up[1], BLUE)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging: Q carries everything; L turns both parallels about Q; U moves the upper line; T turns the line across
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'Q') { const d = sub(w, P.Q); for (const k of ['L', 'U', 'T']) P[k] = add(P[k], d); }
+    P[drag] = w; draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

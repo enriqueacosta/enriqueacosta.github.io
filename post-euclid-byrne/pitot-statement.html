@@ -1,0 +1,104 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitot's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the statement's glyphs, drawn from the figure as it lies */
+  .display { display: flex; gap: 0.5em; align-items: center; justify-content: center; font-style: italic;
+             margin: 0 auto 0.8em; flex-wrap: wrap; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Pitot's Theorem (1725)</h1>
+  <p class="credit">Henri Pitot, 1725</p>
+  <p class="statement">If a circle <span class="glyph" id="g-circle"></span> touches all four sides of a quadrilateral <span class="glyph" id="g-quad"></span>, its opposite sides add up equally:</p>
+  <div class="display" id="display"></div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the points where the circle touches the sides.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 110, OX = 450, OY = 280;           // px per unit, where the circle's centre sits
+// the circle about O, of radius 1, and the points where it touches the four sides, by their angles, counter-
+// clockwise: E on AB, F on BC, G on CD, H on DA, as on the main page
+const O = [0, 0];
+const init = { E: [200], F: [275], G: [15], H: [130] };
+let P = JSON.parse(JSON.stringify(init));
+const touch = k => [Math.cos(P[k][0] * Math.PI / 180), Math.sin(P[k][0] * Math.PI / 180)];
+handleAt = touch;
+const order = ['E', 'F', 'G', 'H'];
+// the corner where the tangents at two points of contact meet
+const corner = (p, q) => { const m = mid(p, q), d = len(m); return mul(m, 1 / (d * d)); };
+
+// the statement's glyphs, as the book's: the circle a thin ring, the quadrilateral by its sides in their colours, in
+// the figure's pen, as it lies
+set('g-circle', refCircle(BLK, { thin: true }));
+
+function draw() {
+  const E = touch('E'), F = touch('F'), G = touch('G'), H = touch('H');
+  const A = corner(H, E), B = corner(E, F), C = corner(F, G), D = corner(G, H);
+  g.clearRect(0, 0, W, Ht);
+  set('g-quad', refLines([[A, B, RED], [B, C, BLUE], [C, D, YEL], [D, A, BLK]], { scale: 1.2 }));
+
+  // the circle thin, one colour to a side, AB red, BC blue, CD yellow, DA black
+  ring(O, 1, BLK, THIN);
+  seg(A, B, RED, PEN); seg(B, C, BLUE, PEN); seg(C, D, YEL, PEN); seg(D, A, BLK, PEN);
+
+  for (const k of order) { const t = toS(touch(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D]]) label(t, p, O);
+  }
+
+  // the display: each side a bar, to scale
+  const bar = (p, q, col) => refLine(p, q, col, { toScale: true });
+  document.getElementById('display').innerHTML = [bar(A, B, RED), '+', bar(C, D, YEL), '=', bar(B, C, BLUE), '+', bar(D, A, BLK)]
+    .map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging a point of contact round the circle, kept between its neighbours so the quadrilateral stays closed
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of order) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y), a = (Math.atan2(w[1], w[0]) * 180 / Math.PI + 360) % 360, old = P[drag][0];
+    P[drag] = [a];
+    // every gap between neighbouring points of contact under a half turn, or the sides do not meet
+    const angles = order.map(k => P[k][0]);
+    const gaps = angles.map((t, i) => (angles[(i + 1) % 4] - t + 360) % 360);
+    if (gaps.some(gp => gp >= 175 || gp < 5) || Math.abs(gaps.reduce((s, x) => s + x, 0) - 360) > 1e-6) P[drag] = [old];
+    draw(); return;
+  }
+  cv.style.cursor = order.some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

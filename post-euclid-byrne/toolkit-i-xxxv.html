@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallelograms on One Base</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em;
+             align-items: center; justify-items: center; font-style: italic; margin: 0 auto 0.8em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Parallelograms on One Base</h1>
+  <p class="credit">Euclid, Elements I.35, c. 300 BC</p>
+  <p class="statement">Parallelograms on the same base and between the same parallels have equal areas.</p>
+  <p class="statement">In other words, parallelograms with the same base and the same height have equal areas.</p>
+  <p class="statement">The area is the base times the height:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="420"></canvas>
+  <div class="controls">
+    Slide the tops along, raise A to change the height, or drag C to change the base.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 260, OY = 340;            // px per unit, where B sits on the canvas
+// C sets the base; A, the first top's left corner, sets the height too; E slides along the top line
+const init = { C: [2.4, 0], A: [-0.55, 2.45], E: [3.4] };
+let P = JSON.parse(JSON.stringify(init));
+function figure() {
+  const B = [0, 0], base = Math.max(0.6, P.C[0]), height = Math.max(0.4, P.A[1]);
+  const C = [base, 0], A = [P.A[0], height], D = [P.A[0] + base, height], E = [P.E[0], height], F = [P.E[0] + base, height];
+  return { A, B, C, D, E, F, height };
+}
+// the handles: C on the base, A and E on the top
+handleAt = k => { const f = figure(); return k === 'C' ? f.C : k === 'A' ? f.A : f.E; };
+
+function poly(pts, col) {
+  if (pts.length < 3) return;
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = pts => pts.length < 3 ? 0 : Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+// the part of the convex polygon pts on the left of the line u → v
+function clip(pts, u, v) {
+  const out = [], side = p => cross(sub(v, u), sub(p, u));
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], sp = side(p), sq = side(q);
+    if (sp >= 0) out.push(p);
+    if ((sp >= 0) !== (sq >= 0)) out.push(add(p, mul(sub(q, p), sp / (sp - sq)))); });
+  return out;
+}
+// the common part of two convex polygons, each counter-clockwise
+const common = (a, b) => b.reduce((acc, p, i) => clip(acc, p, b[(i + 1) % b.length]), a);
+
+function draw() {
+  const { A, B, C, D, E, F } = figure();
+  const one = [B, C, D, A], two = [B, C, F, E], both = common(one, two);
+  g.clearRect(0, 0, W, Ht);
+
+  // each parallelogram in its colour, the part they share yellow over them
+  poly(one, RED); poly(two, BLUE); poly(both, YEL);
+  // each parallelogram's slanted sides thin, the top parallel thin and a little beyond them, the base black
+  [[B, A], [D, C], [B, E], [F, C]].forEach(([u, v]) => seg(u, v, BLK, THIN));
+  seg([Math.min(A[0], E[0]) - 0.4, A[1]], [Math.max(D[0], F[0]) + 0.4, A[1]], BLK, THIN);
+  seg(B, C, BLK, PEN);
+  // the height, 0.4 of the way from B to C, up to the top parallel
+  const H = along(B, C, 0.4), K = [H[0], A[1]];
+  seg(K, H, BLK, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mid(B, F);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F], ['H', H], ['K', K]]) label(t, p, O);
+  }
+
+  // the display: each parallelogram to scale, in its own colour with the shared part yellow; one scale whatever the
+  // points do, the wider parallelogram's spread at reset, so a glyph changes only as its shape does
+  const shape = (outline, col) =>
+    refFilledPolys(both.length > 2 ? [[outline, col], [both, YEL]] : [[outline, col]], { toScale: true });
+  const cell = displayCell;
+  // the base and the height as bars to scale
+  const bar = (p, q, dash) => refLine(p, q, BLK, { dash, toScale: true });
+  const glyphs = [shape(one, RED), '=', shape(two, BLUE), '=', bar(B, C), '×', bar(K, H, true)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'C') P.C = [w[0], 0]; else if (drag === 'A') P.A = w; else P.E = [w[0]];
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

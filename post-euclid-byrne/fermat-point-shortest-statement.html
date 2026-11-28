@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fermat's Problem Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .readout { font-size: 0.95em; margin-top: 0.4em; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Fermat's Problem (1640s)</h1>
+  <p class="credit">Pierre de Fermat's question · answered by Evangelista Torricelli, 1640s</p>
+  <p class="statement">In a triangle <span class="glyph" id="tri"></span> whose angles are all less than 120°,
+  the point <span class="glyph" id="pt"></span> where the lines to the three corners make equal angles of 120°
+  is the one whose distances to the corners have the least sum.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="readout" id="readout"></div>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the triangle, or the point within it.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 140, OX = 200, OY = 520;            // px per unit, where B sits on the canvas
+const init = { A: [2.6, 2], B: [0, 0], C: [3.4, 0], P: [1.3, 0.3] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P, Pt = P.P;
+  // outwards is to the right of B → C → A going round, whichever way the triangle turns
+  const s = Math.sign(cross(sub(C, B), sub(A, B))) || 1;
+  const Z = rot(B, A, -60 * s), Y = rot(A, C, -60 * s);
+  // APB turned about B through 60°, as A falls on Z, puts P on Q
+  const Q = rot(Pt, B, 60 * s);
+  // F, where the lines to the corners make 120°: on ZC, and on the line from B to the far corner on CA
+  const F = meet(B, Y, C, Z);
+  g.clearRect(0, 0, W, Ht);
+
+  // F's roads solid, P's dashed, each to its corner in the same colour; F a black dot, P a white one
+  seg(A, F, RED, PEN); seg(B, F, BLUE, PEN); seg(C, F, YEL, PEN);
+  seg(A, Pt, RED, PEN, DASH); seg(B, Pt, BLUE, PEN, DASH); seg(C, Pt, YEL, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  disc(F); disc(Pt, PAPER);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, G); label('B', B, G); label('C', C, G); 
+    label('P', Pt, add(Pt, [0.2, 0.3])); 
+    label('F', F, add(F, [-0.2, -0.3]));
+  }
+  // the proof's display: the three roads, laid end to end, never shorter than ZC
+  const f2 = v => v.toFixed(2);
+  const roads = q => len(sub(q, A)) + len(sub(q, B)) + len(sub(q, C));
+  document.getElementById('readout').textContent =
+    `from the white point: ${f2(roads(Pt))}   ≥   from the black point: ${f2(roads(F))}`;
+  set('tri', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
+  set('pt', refPoint(F, [[A, RED], [B, BLUE], [C, YEL]]));
+  const big = Math.max(angleAt(A, B, C), angleAt(B, C, A), angleAt(C, A, B));
+  document.getElementById('note').textContent = big >= 120 ?
+    'An angle of the triangle is now 120° or more, which the statement leaves out.' : '';
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

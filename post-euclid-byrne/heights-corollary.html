@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Centre of the Circle about a Triangle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Centre of the Circle about a Triangle</h1>
+  <p class="statement">Join the middle points of the sides of a triangle <span class="g-abc"></span>, making
+  <span id="g-mnp"></span>. Its heights (<span id="g-mo"></span>, <span id="g-no"></span>,
+  <span id="g-po"></span>) meet in the centre <span id="g-o"></span> of the circle <span id="g-ring"></span>
+  about <span class="g-abc"></span>.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 250, OY = 350;           // px per unit, where B sits on the canvas
+// the corners, as on the book's page
+const init = { A: [1.3, 3], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // the middle points M, N, P of BC, CA, AB, and O the centre of the circle about ABC
+  const M = along(B, C, 1 / 2), N = along(C, A, 1 / 2), Pm = along(A, B, 1 / 2);
+  const O = circumcenter(A, B, C);
+  g.clearRect(0, 0, W, Ht);
+  set('g-mo', refLine(M, O, BLK)); set('g-no', refLine(N, O, BLK)); set('g-po', refLine(Pm, O, BLK));
+  const abc = refLines([[A, B, YEL], [B, C, RED], [C, A, BLUE]]);
+  set('g-abc', abc);
+  set('g-mnp', refLines([[M, N, YEL, true], [N, Pm, RED, true], [Pm, M, BLUE, true]]));
+  set('g-o', refPoint(O, [[M, BLK], [N, BLK], [Pm, BLK]]));
+  set('g-ring', refCircle(BLK));
+
+  // as on the book's page: the circle about ABC; the sides BC red, CA blue, AB yellow, and the side of MNP parallel to
+  // each in its colour, dashed; the heights of MNP black, from each middle point to O
+  ring(O, len(sub(A, O)), BLK, PEN);
+  seg(M, O, BLK, PEN); seg(N, O, BLK, PEN); seg(Pm, O, BLK, PEN);
+  seg(N, Pm, RED, PEN, DASH); seg(Pm, M, BLUE, PEN, DASH); seg(M, N, YEL, PEN, DASH);
+  seg(B, C, RED, PEN); seg(C, A, BLUE, PEN); seg(A, B, YEL, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    label('M', M, c); label('N', N, c); label('P', Pm, c); label('O', O, add(O, [0.25, 0.3]));
+  }
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

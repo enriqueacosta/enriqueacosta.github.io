@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equal Opposite Angles</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the display: the two angles, each in a box of one size, their numbers under them, one width each, so it holds
+     still as the lines move */
+  .display { display: inline-grid; grid-template-columns: repeat(3, auto); column-gap: 0.6em; row-gap: 0.35em;
+             align-items: center; justify-items: center; margin: 0 auto 0.8em; }
+  .num { font-size: 0.95em; font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: center; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Equal Opposite Angles</h1>
+  <p class="credit">the converse of Euclid, Elements I.15; not in Euclid's text</p>
+  <p class="statement">If two lines <span id="g-xp"></span> and <span id="g-xq"></span> meet at a point on a straight
+  line <span id="g-ab"></span>, on opposite sides of it, and make equal angles with it, opposite each other,
+  <span id="g-axp"></span> = <span id="g-bxq"></span>, they are one straight line <span id="g-pxq"></span>.</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="420"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag Q until its angle equals the one at P; or drag P.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 450, OY = 210;           // px per unit, where X sits on the canvas
+// as on the book's page: AB level through X; P above it at 50° from XA, Q below it, here not yet at 50° from XB
+const A = [-2, 0], B = [2, 0], X = [0, 0];
+const at = (deg, r) => [r * Math.cos(deg * Math.PI / 180), r * Math.sin(deg * Math.PI / 180)];
+const init = { P: at(130, 1.6), Q: at(-25, 1.4) };
+let P = JSON.parse(JSON.stringify(init));
+
+// the statement's glyphs, as the book's, in the figure's pens and from the figure as it lies: the lines as bars,
+// the angles as wedges, PXQ as the two lines it is made of
+set('g-xp', refLine(X, P.P, BLUE));
+set('g-xq', refLine(X, P.Q, BLUE, { dash: true }));
+set('g-ab', refLine(A, B, BLK));
+
+function draw() {
+  const { P: p, Q } = P;
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the book's page: AB black; XP blue, XQ blue dashed; the angles AXP and BXQ yellow, PXB between them red
+  sector(X, A, p, YEL, 34); sector(X, p, B, RED, 34); sector(X, B, Q, YEL, 34);
+  seg(A, B, BLK, PEN);
+  seg(X, p, BLUE, PEN); seg(X, Q, BLUE, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, [-2, 1]); label('B', B, [2, -1]); label('X', X, [0.3, -1]);
+    label('P', p, X); label('Q', Q, X);
+  }
+
+  set('g-axp', refAngle(X, A, p, YEL));
+  set('g-bxq', refAngle(X, B, Q, YEL));
+  set('g-pxq', refLines([[p, X, BLUE], [X, Q, BLUE, true]], { scale: 1.5 }));
+
+  const a = angleAt(X, A, p), b = angleAt(X, B, Q), n = x => x.toFixed(1) + '°';
+  const straight = Math.abs(a - b) < 1e-6;
+  const glyphs = [refAngle(X, A, p, YEL), straight ? '=' : '≠', refAngle(X, B, Q, YEL)];
+  const nums = [n(a), '', n(b)];
+  document.getElementById('display').innerHTML =
+    glyphs.map(x => displayCell(x)).join('') + nums.map(x => displayCell(x, 'num')).join('');
+  document.getElementById('note').textContent = straight ? 'Equal: P, X and Q are on one straight line.' : '';
+}
+
+// dragging; P stays above AB and Q below it, and the one dragged settles where its angle equals the other's when it
+// comes within a few pixels of it, where the two lines make one
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['Q', 'P']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    let w = toW(x, y);
+    if (drag === 'P') w[1] = Math.max(w[1], 0.15); else w[1] = Math.min(w[1], -0.15);
+    const other = drag === 'P' ? P.Q : P.P, line = mul(other, -len(w) / len(other));   // the straight continuation
+    if (len(sub(w, line)) * S * fit < 8) w = line;
+    P[drag] = w; draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

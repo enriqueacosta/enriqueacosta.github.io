@@ -1,0 +1,123 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Nine-Point Centre on the Euler Line</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .statement p { margin: 0 0 0.3em; }
+  .statement ul { margin: 0 0 0.3em; padding-left: 1.4em; list-style: none; }
+  .statement li { position: relative; }
+  .readout { font-size: 0.95em; margin-top: 0.4em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Nine-Point Centre on the Euler Line (1821)</h1>
+  <p class="credit">a corollary to Charles-Julien Brianchon and Jean-Victor Poncelet, 1821, and to the Euler line, 1763</p>
+  <div class="statement">
+    <p>In any triangle, the centre <span id="g-o"></span> of the circle about
+    it, the point <span id="g-g"></span> where the medians meet, the centre
+    <span id="g-n"></span> of the nine-point circle, and the point
+    <span id="g-h"></span> where the heights meet lie in that order on one line,
+    the Euler line, and the three pieces between them are as 2 : 1 : 3.</p>
+  </div>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="readout" id="readout"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 110, OX = 230, OY = 440;           // px per unit, where B sits on the canvas
+const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+// the furthest of some points from p along a line through it, so a height reaches both
+// its foot and H, wherever they fall
+const furthest = (p, pts) => pts.reduce((a, b) => Math.hypot(...sub(b, p)) > Math.hypot(...sub(a, p)) ? b : a);
+// where a foot falls beyond its side, the side produced to it, thin
+function produced(a, b, f) {
+  const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
+  if (t < 0) seg(a, f, BLK, THIN); else if (t > 1) seg(b, f, BLK, THIN);
+}
+
+function draw() {
+  const { A, B, C } = P;
+  const D = mid(B, C), E = mid(C, A), F = mid(A, B);
+  const K = foot(A, B, C), L = foot(B, C, A), M = foot(C, A, B);
+  const H = meet(A, K, B, L), O = circumcenter(A, B, C);
+  const G = mul(add(add(A, B), C), 1 / 3), N = mid(O, H);
+  g.clearRect(0, 0, W, Ht);
+  // the four points as the figure's dots: O white, G blue, N yellow, H red
+  const o = refDot(PAPER), gd = refDot(BLUE), nd = refDot(YEL), hd = refDot(RED);
+  set('g-o', o); set('g-g', gd); set('g-n', nd); set('g-h', hd);
+
+  // each point with what makes it: the circle about the triangle thin, the medians
+  // blue, the heights red, the nine-point circle yellow; the Euler line through them
+  const ring = (c, q, col, w) => { const k = toS(c); g.strokeStyle = col; g.lineWidth = w;
+    g.beginPath(); g.arc(k[0], k[1], Math.hypot(...sub(q, c)) * S * fit, 0, 2 * Math.PI); g.stroke(); };
+  ring(O, A, BLK, THIN); ring(N, D, YEL, THIN);
+  seg(A, D, BLUE, THIN); seg(B, E, BLUE, THIN); seg(C, F, BLUE, THIN);
+  produced(B, C, K); produced(C, A, L); produced(A, B, M);
+  seg(A, furthest(A, [K, H]), RED, THIN); seg(B, furthest(B, [L, H]), RED, THIN);
+  seg(C, furthest(C, [M, H]), RED, THIN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  const far = mul(sub(H, O), 0.6);
+  seg(sub(O, far), add(H, far), BLK, THIN);
+
+  // the four points on it
+  disc(O, '#fff'); disc(G, BLUE); disc(N, YEL); disc(H, RED);
+
+  // the corners that can be dragged
+  for (const k of 'ABC') { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = G, n = [-(H[1] - O[1]), H[0] - O[0]];   //  the letters on the line set off it
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    for (const [t, p] of [['O', O], ['G', G], ['N', N], ['H', H]]) label(t, p, sub(p, n));
+  }
+
+  // the three pieces, measured, as parts of the middle one
+  const og = Math.hypot(...sub(G, O)), gn = Math.hypot(...sub(N, G)), nh = Math.hypot(...sub(H, N));
+  const f = v => (v / gn).toFixed(2);
+  document.getElementById('readout').innerHTML = gn < 1e-9 ? 'The four points are one: the triangle is equilateral.' :
+    `${o}–${gd} : ${gd}–${nd} : ${nd}–${hd} = ${f(og)} : ${f(gn)} : ${f(nh)}`;
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of 'ABC') { const s = toS(P[k]);
+    if (Math.hypot(s[0] - x, s[1] - y) < 18) { drag = k; cv.setPointerCapture(e.pointerId); } }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = 'ABC'.split('').some(k => { const s = toS(P[k]);
+    return Math.hypot(s[0] - x, s[1] - y) < 18; }) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

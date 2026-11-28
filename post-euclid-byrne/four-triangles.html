@@ -1,0 +1,103 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Four Triangles of a Quadrilateral</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the equation in two rows, each area under its triangle */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Four Triangles of a Quadrilateral</h1>
+  <p class="statement">The diagonals cut a quadrilateral into four triangles, and the products of opposite ones
+  are equal:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the corners of the quadrilateral.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 100, OX = 220, OY = 430;           // px per unit, where B sits on the canvas
+// the corners, counter-clockwise, as on the book's page
+const init = { A: [0.75, 3.35], B: [0, 0], C: [4.4, 0.05], D: [3.6, 2.9] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const { A, B, C, D } = P, X = meet(A, C, B, D);
+  g.clearRect(0, 0, W, Ht);
+
+  // the four triangles, each in its own colour: red on AB, yellow on BC, blue on CD, black on DA; the diagonal AC
+  // thin, BD's two pieces blue and yellow, as on the book's page
+  poly([X, A, B], RED); poly([X, B, C], YEL); poly([X, C, D], BLUE); poly([X, D, A], BLK);
+  seg(A, C, BLK, THIN); seg(B, X, BLUE, PEN); seg(X, D, YEL, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, D, BLK, PEN); seg(D, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const t = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D]]) label(t, p, X);
+    label('X', X, add(X, [0, -0.5]));
+  }
+
+  // the display: each triangle to scale
+  const shape = (pts, col) => refFilledPoly(pts, col, { toScale: true });
+  const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+  const n = x => x.toFixed(2), cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const red = area([X, A, B]), yellow = area([X, B, C]), blue = area([X, C, D]), black = area([X, D, A]);
+  const glyphs = [shape([X, A, B], RED), '×', shape([X, C, D], BLUE), '=', shape([X, B, C], YEL), '×', shape([X, D, A], BLK)];
+  const nums = [n(red), '×', n(blue), '= ' + n(red * blue) + ' =', n(yellow), '×', n(black)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+}
+
+// dragging; the corners kept so the diagonals still cross inside
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const old = P[drag]; P[drag] = toW(x, y);
+    const { A, B, C, D } = P, side = (p, q, r) => Math.sign(cross(sub(q, p), sub(r, p)));
+    // convex: each diagonal has the other two corners on opposite sides
+    if (side(A, C, B) === side(A, C, D) || side(B, D, A) === side(B, D, C)) P[drag] = old;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

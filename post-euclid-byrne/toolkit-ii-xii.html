@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Side Opposite an Obtuse Angle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each value under its term */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.3em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .term { display: inline-flex; align-items: center; gap: 0.15em; white-space: nowrap; }
+  /* the product's crosses, centred on the bars */
+  .term .op { font-style: normal; font-size: 1.1em; }
+  .term sup { font-style: normal; font-size: 0.7em; position: relative; top: -0.7em; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Side Opposite an Obtuse Angle</h1>
+  <p class="credit">Euclid, Elements II.12, c. 300 BC</p>
+  <p class="statement">In a triangle with an obtuse angle, extend the side <span id="g-ab"></span> beyond it, and drop
+  the perpendicular from the opposite corner onto the extension <span id="g-ad"></span>. Then:</p>
+  <div><div class="display" id="display"></div></div>
+  <p class="statement">(This is Pythagoras' theorem if the angle is a right angle.)</p>
+  <canvas id="c" width="900" height="460"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 150, OY = 400;           // px per unit, where B sits on the canvas
+// as on the book's page: the obtuse angle at A, BA produced beyond A to D, the foot of the perpendicular from C
+const init = { A: [2.5, 0], B: [0, 0], C: [3.6, 2.2] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  const D = foot(C, B, A);
+  const obtuse = dot(sub(B, A), sub(C, A)) < 0;
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, BLUE)); set('g-ad', refLine(A, D, BLUE, { dash: true }));
+
+  // the obtuse angle black, the side opposite red, the sides about it blue and yellow;
+  // BA produced to D dashed in its own blue, the perpendicular thin
+  sector(A, B, C, BLK, 24);
+  seg(A, B, BLUE, PEN); seg(B, C, RED, PEN); seg(C, A, YEL, PEN);
+  seg(A, D, BLUE, PEN, DASH); seg(D, C, BLK, THIN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O); label('D', D, C);
+  }
+
+  // the display: each line as a bar to scale, squared; the value of each term under it
+  const ab = len(sub(B, A)), bc = len(sub(C, B)), ca = len(sub(A, C)), ad = len(sub(D, A));
+  // five bars in a row: each to scale, at 0.6 of the usual, so the row fits
+  const bar = (p, q, col, dash) => refLine(p, q, col, { dash, toScale: true, scale: 0.6 });
+  const sq = (p, q, col) => `<span class="term">${bar(p, q, col)}<sup>2</sup></span>`;
+  const glyphs = [sq(B, C, RED), '=', sq(A, B, BLUE), '+', sq(C, A, YEL), '+',
+    `<span class="term">2 <span class="op">×</span> ${bar(A, B, BLUE)} <span class="op">×</span> ${bar(A, D, BLUE, true)}</span>`];
+  const n = x => x.toFixed(2);
+  const nums = [n(bc * bc), '=', n(ab * ab), '+', n(ca * ca), '+', n(2 * ab * ad)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => `<span>${x}</span>`).join('') + nums.map(x => `<span class="num">${x}</span>`).join('');
+
+  document.getElementById('note').textContent = obtuse ? ''
+    : 'The angle is no longer obtuse: the foot falls on the side itself, and the acute case (II.13) takes over.';
+}
+
+// dragging: the three corners move freely
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

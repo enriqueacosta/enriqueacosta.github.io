@@ -1,0 +1,123 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angles Across a Chord</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each number under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Angles Across a Chord</h1>
+  <p class="credit">Euclid, Elements III.22, c. 300 BC</p>
+  <p class="statement">Let <span class="g-ab"></span> be a chord of a circle. The angles formed by the lines from the
+  ends of <span class="g-ab"></span> to two points of the circle on opposite sides of it add up to 180°:</p>
+  <div><div class="display" id="display"></div></div>
+  <p class="statement">In other words, opposite angles of a quadrilateral <span id="quad"></span> inscribed in a circle add up to 180°.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the ends of the chord and the two points round the circle, or the circle's edge to size it.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 450, OY = 270;           // px per unit, where the centre starts
+// the centre O, fixed; R on the circle (its radius); the chord's ends P and Q, and the two points X and Y, kept on it
+const O = [0, 0];
+const init = { R: [-1.8, 0], P: [-1.7, 0.4], Q: [1.7, 0.6], X: [-0.4, 1.8], Y: [0.6, -1.7] };
+let P = JSON.parse(JSON.stringify(init));
+const onCircle = k => { const r = len(sub(P.R, O)), d = sub(P[k], O); P[k] = add(O, mul(d, r / (len(d) || 1))); };
+for (const k of ['P', 'Q', 'X', 'Y']) onCircle(k);
+
+function draw() {
+  const { R, X, Y } = P, A = P.P, B = P.Q;
+  const r = len(sub(R, O));
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED));
+
+  // the circle black; the chord red; the lines from X to its ends blue, from Y yellow; the angle at X yellow,
+  // at Y blue
+  ring(O, r, BLK, PEN);
+  sector(X, A, B, YEL, 30); sector(Y, A, B, BLUE, 30);
+  seg(X, A, BLUE, PEN); seg(X, B, BLUE, PEN); seg(Y, A, YEL, PEN); seg(Y, B, YEL, PEN);
+  seg(A, B, RED, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('P', A, O); label('Q', B, O); label('X', X, O); label('Y', Y, O);
+  }
+  // on the same side of the chord the two angles do not add up to 180°: they are equal (III.21)
+  const side = p => Math.sign(cross(sub(B, A), sub(p, A)));
+  document.getElementById('note').textContent = side(X) === side(Y)
+    ? 'The two points are on the same side of the chord: the angles do not add up to 180°, but are equal.' : '';
+
+  // the display: the two angles, each as it lies in the figure
+  const n = x => x.toFixed(1) + '°', cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  // the two angles laid together make a half-disc, 180°; on the same side they are equal instead
+  const dx = angleAt(X, A, B), dy = angleAt(Y, A, B);
+  const glyphs = side(X) !== side(Y) ? [refAngle(X, A, B, YEL), '+', refAngle(Y, A, B, BLUE), '=', laidAngles([[X, A, B, YEL], [Y, A, B, BLUE]]), '=', '180°']
+    : [refAngle(X, A, B, YEL), '=', refAngle(Y, A, B, BLUE)];
+  // the quadrilateral in the words: the four points as they lie, small, its sides from X solid and from Y dashed,
+  // its angles at X and Y in their colours
+  const quad = () => {
+    // the glyph's box is the circle's, so the circle is drawn whole round the quadrilateral
+    const sc = 78 / (2 * r), x0 = O[0] - r, y1 = O[1] + r, w = 2 * r * sc + 6, h = w;
+    const m = p => [(p[0] - x0) * sc + 3, (y1 - p[1]) * sc + 3];
+    const corner = (v, p, q, col) => { const [vx, vy] = m(v), rr = 14, a = m(p), b = m(q);
+      const u = t => { const d = [t[0] - vx, t[1] - vy], l = Math.hypot(...d); return [vx + d[0] / l * rr, vy + d[1] / l * rr]; };
+      const [ax, ay] = u(a), [bx, by] = u(b), sweep = ((a[0] - vx) * (b[1] - vy) - (a[1] - vy) * (b[0] - vx)) > 0 ? 1 : 0;
+      return `<path d="M ${vx} ${vy} L ${ax} ${ay} A ${rr} ${rr} 0 0 ${sweep} ${bx} ${by} Z" fill="${col}"/>`; };
+    const ln = (p, q, dash) => `<line x1="${m(p)[0]}" y1="${m(p)[1]}" x2="${m(q)[0]}" y2="${m(q)[1]}" stroke="${dash ? YEL : BLUE}" stroke-width="3"/>`;
+    const [cx, cy] = m(O);
+    return `<svg width="${w}" height="${h}"><circle cx="${cx}" cy="${cy}" r="${r * sc}" fill="none" stroke="#000" stroke-width="2"/>${corner(X, A, B, YEL)}${corner(Y, A, B, BLUE)}${ln(A, X)}${ln(X, B)}${ln(B, Y, true)}${ln(Y, A, true)}</svg>`;
+  };
+  set('quad', quad());
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+}
+
+// dragging: R sizes the circle; P, Q, X and Y slide round it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    P[drag] = w; if (drag === 'R') { for (const k of ['P', 'Q', 'X', 'Y']) onCircle(k); } else onCircle(drag);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); for (const k of ['P', 'Q', 'X', 'Y']) onCircle(k); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

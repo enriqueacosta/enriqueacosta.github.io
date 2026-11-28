@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Circles on a Line Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .readout { font-size: 0.95em; margin-top: 0.4em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Three Circles on a Line (1824)</h1>
+  <p class="credit">Sangaku, Gunma Prefecture, 1824</p>
+  <p class="statement">Three circles <span id="g-o1"></span> <span id="g-o2"></span> <span id="g-o3"></span>
+  touch one another and a line, the least between the other two. Then one over the square root of the least radius
+  <span id="g-r3"></span> is the sum of one over the square roots of the others, <span id="g-r1"></span> and <span id="g-r2"></span>.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="readout" id="readout"></div>
+  <div class="controls">
+    Drag the top of either large circle to change its size.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 450, OY = 470;           // px per unit, where the origin sits on the canvas
+// the two large radii; the figure is centred on the canvas
+const init = { r1: 1.6, r2: 1.0 };
+let P = JSON.parse(JSON.stringify(init));
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+// the figure from its three numbers: the blue circle touching the red one and the line (prop. I.47 on the line of centres),
+// and the yellow one found by halving, as the circle in the gap that touches the line and both
+function figure() {
+  const { r1, r2 } = P, t = Math.sqrt((r1 + r2) ** 2 - (r1 - r2) ** 2), a = (r1 - t - r2) / 2;
+  const O1 = [a, r1], b = a + t, O2 = [b, r2];
+  const rAt = x => (x - a) ** 2 / (4 * r1);            // the circle touching the line at x and the red circle
+  let lo = a, hi = b;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2, r = rAt(m);
+    if (len(sub([m, r], O2)) > r + r2) lo = m; else hi = m;
+  }
+  const c = (lo + hi) / 2, r3 = rAt(c);
+  return { O1, O2, O3: [c, r3], A: [a, 0], B: [b, 0], C: [c, 0], r1, r2, r3 };
+}
+handleAt = k => { const f = figure();
+  return k === 'r1' ? [f.A[0], 2 * f.r1] : [f.B[0], 2 * f.r2]; };
+
+function draw() {
+  const f = figure();
+  // the circles as rings, and their radii as bars, each in its colour
+  set('g-o1', refCircle(RED)); set('g-o2', refCircle(BLUE)); set('g-o3', refCircle(YEL));
+  const r1 = refLine(f.A, f.O1, RED), r2 = refLine(f.B, f.O2, BLUE), r3 = refLine(f.C, f.O3, YEL);
+  set('g-r1', r1); set('g-r2', r2); set('g-r3', r3);
+  g.clearRect(0, 0, W, Ht);
+  seg([f.A[0] - f.r1 - 0.6, 0], [f.B[0] + f.r2 + 0.6, 0], BLK, PEN);
+  ring(f.O1, f.r1, RED, PEN); ring(f.O2, f.r2, BLUE, PEN); ring(f.O3, f.r3, YEL, PEN);
+  // each radius from where its circle touches the line, in the circle's colour
+  seg(f.A, f.O1, RED, PEN); seg(f.B, f.O2, BLUE, PEN); seg(f.C, f.O3, YEL, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', f.A, [f.A[0], 1]); label('B', f.B, [f.B[0], 1]); label('C', f.C, [f.C[0], 1]);
+  }
+  // one over the square root of each radius: the yellow beside the sum of the red and the blue
+  const m = r => 1 / Math.sqrt(r);
+  document.getElementById('readout').innerHTML =
+    `1/√${r3} = ${m(f.r3).toFixed(3)} &nbsp;·&nbsp; ` +
+    `1/√${r1} + 1/√${r2} = ${m(f.r1).toFixed(3)} + ${m(f.r2).toFixed(3)} = ${(m(f.r1) + m(f.r2)).toFixed(3)}`;
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['r1', 'r2']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    P[drag] = clamp(w[1] / 2, 0.25, 1.9);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

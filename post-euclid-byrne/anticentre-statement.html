@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Anticentre Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .readout { font-size: 0.95em; margin-top: 0.4em; font-variant-numeric: tabular-nums; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Anticentre</h1>
+  <p class="credit">the general case of Brahmagupta's theorem</p>
+  <p class="statement">In any quadrilateral in a circle, the perpendiculars from the middle of each side to
+  the side opposite, <span id="g-p"></span> <span id="g-q"></span> <span id="g-r"></span> <span id="g-s"></span>,
+  meet in one point <span id="g-t"></span>.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners along the circle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 120, OX = 450, OY = 300;           // px per unit, where the centre O sits
+const R0 = 2;
+// each corner by its turn round O, in degrees, as anticentre.typ states them
+const init = { A: 160, B: 205, C: 274, D: 29 };
+let P = JSON.parse(JSON.stringify(init));
+const O = [0, 0];
+const on = d => [R0 * Math.cos(d * Math.PI / 180), R0 * Math.sin(d * Math.PI / 180)];
+handleAt = k => on(P[k]);
+
+function draw() {
+  const A = on(P.A), B = on(P.B), C = on(P.C), D = on(P.D);
+  const Pm = mid(A, B), Q = mid(B, C), Rm = mid(C, D), Sm = mid(D, A);
+  const G = mid(Pm, Rm), T = along(O, G, 2);
+  g.clearRect(0, 0, W, Ht);
+  set('g-p', refLine(Pm, foot(Pm, C, D), RED)); set('g-q', refLine(Q, foot(Q, D, A), YEL));
+  set('g-r', refLine(Rm, foot(Rm, A, B), BLUE)); set('g-s', refLine(Sm, foot(Sm, B, C), BLK));
+  set('g-t', refDot());
+
+  // as the statement's figure: the circle thin, the quadrilateral, and the four perpendiculars from the middle
+  // points, each reaching its foot or the point where they meet, in the main page's colours: from P red, Q yellow,
+  // R blue, S black; the point where they meet as a dot
+  const reach = (M, F) => len(sub(T, M)) > len(sub(F, M)) ? T : F;
+  ring(O, R0, BLK, THIN);
+  seg(Pm, reach(Pm, foot(Pm, C, D)), RED, PEN); seg(Q, reach(Q, foot(Q, D, A)), YEL, PEN);
+  seg(Rm, reach(Rm, foot(Rm, A, B)), BLUE, PEN); seg(Sm, reach(Sm, foot(Sm, B, C)), BLK, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, D, BLK, PEN); seg(D, A, BLK, PEN);
+  disc(T);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, O); label('B', B, O); label('C', C, O); label('D', D, O);
+    label('P', Pm, O); label('Q', Q, O); label('R', Rm, O); label('S', Sm, O);
+    label('O', O, add(O, [-0.2, 0.3])); label('G', G, add(G, [0.2, 0.3])); label('T', T, add(T, [-0.2, -0.3]));
+  }
+}
+
+// dragging: a corner stays on the circle, at the turn the pointer points to
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { const w = toW(x, y); P[drag] = Math.atan2(w[1], w[0]) * 180 / Math.PI; draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

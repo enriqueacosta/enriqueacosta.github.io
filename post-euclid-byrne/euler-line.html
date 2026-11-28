@@ -1,0 +1,116 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Euler Line</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Euler Line (1763)</h1>
+  <p class="credit">Leonhard Euler, 1763</p>
+  <p class="statement">In any triangle <span id="g-tri"></span>, the centre <span id="g-o"></span> of the circle
+  <span id="g-ring"></span> about it, the point <span id="g-g"></span> where its medians meet, and the point
+  <span id="g-h"></span> where its heights meet lie on one straight line <span id="g-ho"></span>, and
+  <span id="g-gh"></span> is twice <span id="g-og"></span>.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 85, OX = 260, OY = 420;            // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [0.5, 2.6], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+// the statement's glyphs, as the book's, drawn with the figure's own pens (PEN, THIN, DASH) and from the figure as
+// it lies, so they follow the drag: the triangle by its black sides; each centre as the stubs of the lines meeting
+// it, in their colours and dashing; the circle a thin black ring; HO, GH and OG as bars three, two and one
+// times the plain length, GH twice OG whatever the triangle
+set('g-ring', refCircle(BLK, { thin: true }));
+
+const farther = (v, p, q) => len(sub(p, v)) > len(sub(q, v)) ? p : q;
+
+function draw() {
+  const { A, B, C } = P;
+  // the middle points M, N, P of the sides, the centre O of the circle about the triangle, G where the medians meet,
+  // H where the heights meet (A + B + C − 2O), K, L, Q their feet
+  const M = along(B, C, 1 / 2), N = along(C, A, 1 / 2), Pm = along(A, B, 1 / 2);
+  const O = circumcenter(A, B, C), G = mul(add(add(A, B), C), 1 / 3), H = sub(add(add(A, B), C), mul(O, 2));
+  const K = foot(A, B, C), L = foot(B, C, A), Q = foot(C, A, B);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the main page: the circle about the triangle thin; the opposite angles at G red, the alternate angles
+  // at A and M yellow; the triangle black, MNP on its middle points dashed; the median AM blue, its third GM dashed;
+  // the line OGH yellow, its third OG dashed; the parallels OM and AH red, OM dashed; the rest of the
+  // perpendicular from A, HK, thin, and BC produced to K thin where K falls outside it
+  ring(O, len(sub(A, O)), BLK, THIN);
+  sector(G, A, H, RED, 22); sector(G, M, O, RED, 22); sector(A, G, H, YEL, 26); sector(M, G, O, YEL, 26);
+  if (dot(sub(K, B), sub(K, C)) > 0) seg(farther(K, B, C) === B ? C : B, K, BLK, THIN);
+  seg(H, K, BLK, THIN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  seg(M, N, BLK, PEN, DASH); seg(N, Pm, BLK, PEN, DASH); seg(Pm, M, BLK, PEN, DASH);
+  seg(A, G, BLUE, PEN); seg(G, M, BLUE, PEN, DASH);
+  seg(O, G, YEL, PEN, DASH); seg(G, H, YEL, PEN);
+  seg(O, M, RED, PEN, DASH); seg(A, H, RED, PEN);
+
+  // the statement's glyphs, from the figure as it now lies; the three lines not to scale but at three, two and one
+  // times a plain bar, the lengths they always have to each other
+  set('g-tri', refPoly([A, B, C], BLK));
+  set('g-o', refPoint(O, [[G, YEL, true], [M, RED, true]]));
+  set('g-g', refPoint(G, [[A, BLUE], [M, BLUE, true], [O, YEL, true], [H, YEL]]));
+  set('g-h', refPoint(H, [[G, YEL], [A, RED], [K, BLK, false, THIN]]));
+  set('g-ho', refLinePieces([[H, G, YEL], [G, O, YEL, true]], { scale: 3 }));
+  set('g-gh', refLine(H, G, YEL, { scale: 2 }));
+  set('g-og', refLine(G, O, YEL, { dash: true }));
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    label('M', M, c); label('N', N, c); label('P', Pm, c);
+    label('O', O, add(O, [0.3, 0.2])); label('G', G, add(G, [-0.3, 0.2])); label('H', H, add(H, [0.3, -0.2]));
+  }
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

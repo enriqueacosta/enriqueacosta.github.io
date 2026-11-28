@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangles with Bases on One Line</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .case { font-style: italic; margin: 0 auto 0.8em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Triangles with Bases on One Line</h1>
+  <p class="credit">Euclid, Elements VI.1, c. 300 BC</p>
+  <p class="statement">Two triangles with their bases on one line and the same opposite corner have areas in the same ratio as their bases:</p>
+  <div><div class="display" id="display"></div></div>
+  <p class="statement">In particular, if <span class="g-bd"></span> = <span class="g-dc"></span>, then</p>
+  <div class="case"><span class="g-abd"></span> = <span class="g-adc"></span>;</div>
+  <p class="statement">and if <span class="g-bd"></span> = ½ <span class="g-dc"></span>, then</p>
+  <div class="case"><span class="g-abd"></span> = ½ <span class="g-adc"></span>;</div>
+  <p class="statement">and the same holds with any fraction in place of the ½.</p>
+  <canvas id="c" width="900" height="460"></canvas>
+  <div class="controls">
+    Drag the point in common, or the points along the base.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 200, OY = 380;            // px per unit, where B sits on the canvas
+// the point in common A; the base from B to C along one line, cut at D
+const B = [0, 0];
+const init = { A: [1.6, 2.8], D: [2.2], C: [5] };
+let P = JSON.parse(JSON.stringify(init));
+const pts = () => ({ A: P.A, B, D: [P.D[0], 0], C: [P.C[0], 0] });
+handleAt = k => pts()[k];
+
+function poly(p, col) {
+  g.fillStyle = col; g.beginPath(); p.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = p => Math.abs(p.reduce((s, q, i) => s + cross(q, p[(i + 1) % p.length]), 0)) / 2;
+
+function draw() {
+  const { A, B, D, C } = pts();
+  g.clearRect(0, 0, W, Ht);
+
+  // the two triangles red and blue; their bases black and black dashed, the other sides thin
+  poly([A, B, D], RED); poly([A, D, C], BLUE);
+  seg(A, B, BLK, THIN); seg(A, D, BLK, THIN); seg(A, C, BLK, THIN);
+  seg(B, D, BLK, PEN); seg(D, C, BLK, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mid(A, D);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D]]) label(t, p, O);
+  }
+
+  // the display: the two fractions, the triangles to scale, the bases as bars to scale
+  const shape = (pts, col) => refFilledPoly(pts, col, { toScale: true });
+  const bar = (p, q, dash) => refLine(p, q, BLK, { dash, toScale: true });
+  const cell = displayCell;
+  const glyphs = [frac(shape([A, B, D], RED), shape([A, D, C], BLUE)), '=', frac(bar(B, D), bar(D, C, true))];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+
+  // the particular cases' glyphs: the two bases, and the two triangles, to scale, smaller than the display's
+  set('g-bd', refLine(B, D, BLK)); set('g-dc', refLine(D, C, BLK, { dash: true }));
+  const small = { toScale: true, scale: 0.6 };
+  set('g-abd', refFilledPoly([A, B, D], RED, small)); set('g-adc', refFilledPoly([A, D, C], BLUE, small));
+}
+
+// dragging: the point in common anywhere above the line; D between B and C, and C beyond D
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'A') P.A = [w[0], Math.max(0.4, w[1])];
+    else if (drag === 'D') P.D = [Math.min(P.C[0] - 0.2, Math.max(0.2, w[0]))];
+    else if (drag === 'C') P.C = [Math.max(P.D[0] + 0.2, w[0])];
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding in Proportion</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* fractions: the top over the bottom, the value under */
+  .fracs { display: inline-grid; column-gap: 0.6em; row-gap: 0.2em; align-items: center; justify-items: center;
+           margin: 0 auto 0.6em; }
+  .fracs .num { font-size: 0.95em; font-variant-numeric: tabular-nums; margin-top: 0.5em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Adding in Proportion</h1>
+  <p class="credit">Euclid, Elements V.12, c. 300 BC</p>
+  <p class="statement">If two pairs of parts are in the same ratio,</p>
+  <div><div class="fracs" id="parts"></div></div>
+  <p class="statement">then their sums are in that ratio too:</p>
+  <div><div class="fracs" id="sums"></div></div>
+  <p class="statement">The same holds for any number of pairs, and for any magnitudes, areas as well as lines.</p>
+  <canvas id="c" width="900" height="300"></canvas>
+  <div class="controls">
+    Drag the points on the upper line to change its parts, and the end of the lower line to change the ratio.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 120, OY = 230;           // px per unit, where C sits on the canvas
+// as on the book's page: the upper line A–E–B, the lower C–F–D, each part of the lower the ratio k times its partner above
+const A = [0, 1.2], C = [0, 0];
+const init = { E: [1.2], B: [3], D: [4.5] };
+let P = JSON.parse(JSON.stringify(init));
+const pts = () => {
+  const e = P.E[0], b = P.B[0], k = P.D[0] / b;
+  return { A, E: [e, A[1]], B: [b, A[1]], C, F: [k * e, 0], D: [P.D[0], 0] };
+};
+handleAt = k => pts()[k];
+
+function draw() {
+  const { A, E, B, C, F, D } = pts();
+  g.clearRect(0, 0, W, Ht);
+
+  // the upper parts red and blue, the lower ones the same colours dashed
+  seg(A, E, RED, PEN); seg(E, B, BLUE, PEN);
+  seg(C, F, RED, PEN, DASH); seg(F, D, BLUE, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['E', E], ['B', B]]) label(t, p, [p[0], 0]);
+    for (const [t, p] of [['C', C], ['F', F], ['D', D]]) label(t, p, [p[0], 1]);
+  }
+
+  // the display: each fraction's bars to scale, its value under it
+  const bar = (p, q, col, dash) => refLine(p, q, col, { dash, toScale: true });
+  // pieces of one line laid end to end, as one bar
+  const bars = pieces => refLinePieces(pieces, { toScale: true });
+  const n = x => x.toFixed(2);
+  const show = (id, glyphs, nums) => { const el = document.getElementById(id);
+    el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+    el.innerHTML = glyphs.map(x => displayCell(x)).join('') + nums.map(x => `<span class="num">${x}</span>`).join(''); };
+  const ae = len(sub(E, A)), eb = len(sub(B, E)), cf = len(sub(F, C)), fd = len(sub(D, F));
+  show('parts', [frac(bar(A, E, RED), bar(C, F, RED, true)), '=', frac(bar(E, B, BLUE), bar(F, D, BLUE, true))],
+    [n(ae / cf), '=', n(eb / fd)]);
+  show('sums', [frac(bars([[A, E, RED], [E, B, BLUE]]), bars([[C, F, RED, true], [F, D, BLUE, true]])), '=',
+    frac(bar(A, E, RED), bar(C, F, RED, true))],
+    [n((ae + eb) / (cf + fd)), '=', n(ae / cf)]);
+}
+
+// dragging: E between A and B, B beyond E, D to the right of C (the ratio)
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y)[0];
+    if (drag === 'E') P.E = [Math.min(P.B[0] - 0.3, Math.max(0.3, w))];
+    else if (drag === 'B') { const k = P.D[0] / P.B[0]; P.B = [Math.max(P.E[0] + 0.3, Math.min(7, w))]; P.D = [k * P.B[0]]; }
+    else P.D = [Math.max(0.6, Math.min(7.5, w))];
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

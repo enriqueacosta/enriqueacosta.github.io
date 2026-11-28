@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Napoleon's Theorem Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .readout { font-size: 0.95em; margin-top: 0.4em; font-variant-numeric: tabular-nums; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Napoleon's Theorem (1825)</h1>
+  <p class="credit">attributed to Napoleon Bonaparte · first published by William Rutherford, 1825</p>
+  <p class="statement">If on the sides of any triangle equilateral triangles be described outwards, the straight
+  lines joining their centres form an equilateral triangle.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="readout" id="readout"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 300, OY = 380;            // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [2.55, 1.99], B: [0, 0], C: [3, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // outwards is to the right of B → C → A going round, whichever way the triangle turns
+  const s = Math.sign(cross(sub(C, B), sub(A, B))) || 1;
+  const X = rot(C, B, -60 * s), Y = rot(A, C, -60 * s), Z = rot(B, A, -60 * s);
+  const L = circumcenter(B, C, X), M = circumcenter(C, A, Y), N = circumcenter(A, B, Z);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the main page, without the proof's pieces: the equilateral triangles dashed in their colours, the
+  // triangle black, and the triangle of the centres black dashed, its corners as dots
+  seg(B, X, RED, PEN, DASH); seg(X, C, RED, PEN, DASH); seg(C, Y, BLUE, PEN, DASH); seg(Y, A, BLUE, PEN, DASH);
+  seg(A, Z, YEL, PEN, DASH); seg(Z, B, YEL, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  seg(L, M, BLK, PEN, DASH); seg(M, N, BLK, PEN, DASH); seg(N, L, BLK, PEN, DASH);
+  disc(L); disc(M); disc(N);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    label('X', X, c); label('Y', Y, c); label('Z', Z, c);
+    label('L', L, c); label('M', M, c); label('N', N, c);
+  }
+  // the three sides of the triangle of centres
+  document.getElementById('readout').textContent =
+    [[L, M], [M, N], [N, L]].map(([p, q]) => len(sub(q, p)).toFixed(2)).join('  ·  ');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

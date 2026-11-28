@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Sides and the Angle Between</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* each equation in two rows, each number under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.1em;
+             align-items: center; justify-items: center; font-style: italic; margin: 0 auto 0.6em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Two Sides and the Angle Between</h1>
+  <p class="credit">Euclid, Elements I.4, c. 300 BC</p>
+  <!-- the statement in glyphs: the first triangle's sides solid, the second's dashed -->
+  <p class="statement">Two triangles with two sides (<span id="g-ab"></span>, <span id="g-ac"></span>) and the
+  angle <span id="g-a"></span>
+  between them equal are congruent: their third sides are equal, <span id="g-bc"></span> =
+  <span id="g-ef"></span>, and so are the other corresponding angles.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the corners of the first triangle; drag the second by its corner, and turn it by its far end.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 90, OY = 430;             // px per unit, where B sits on the canvas
+// the first triangle's corners; the second's corner D, and R, the handle that turns it
+const init = { A: [2.05, 3.55], B: [1.4, 2.2], C: [3.6, 2], D: [4.1, 2.8], R: [6.05, 1.95] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = (p, q, r) => Math.abs(cross(sub(q, p), sub(r, p))) / 2;
+
+// the second triangle, from the first's two sides and the angle between: DE along DR as long as AB, DF as
+// long as AC, turned from DE as AC is turned from AB
+function second() {
+  const { A, B, C, D, R } = P;
+  const u = mul(sub(R, D), 1 / len(sub(R, D)));
+  const turn = Math.atan2(cross(sub(B, A), sub(C, A)), dot(sub(B, A), sub(C, A))) * 180 / Math.PI;
+  const E = add(D, mul(u, len(sub(B, A))));
+  const F = add(D, mul(sub(rot(add(D, u), D, turn), D), len(sub(C, A))));
+  return { E, F };
+}
+
+function draw() {
+  const { A, B, C, D, R } = P;
+  const { E, F } = second();
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED)); set('g-ac', refLine(A, C, BLUE)); set('g-a', refAngle(A, B, C, YEL, { flat: true }));
+  set('g-bc', refLine(B, C, BLK)); set('g-ef', refLine(E, F, BLK, { dash: true }));
+
+  // each triangle: the two sides red and blue, the angle between them yellow, the third side black; the
+  // second's third side dashed
+  sector(A, B, C, YEL, 34);
+  seg(A, B, RED, PEN); seg(A, C, BLUE, PEN); seg(B, C, BLK, PEN);
+  sector(D, E, F, YEL, 34);
+  seg(D, E, RED, PEN); seg(D, F, BLUE, PEN); seg(E, F, BLK, PEN, DASH);
+  // the turning handle's guide, drawn only past E, not over the red side
+  if (len(sub(R, D)) > len(sub(E, D))) seg(E, R, BLK, THIN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G1 = mul(add(add(A, B), C), 1 / 3), G2 = mul(add(add(D, E), F), 1 / 3);
+    label('A', A, G1); label('B', B, G1); label('C', C, G1);
+    label('D', D, G2); label('E', E, G2); label('F', F, G2);
+  }
+}
+
+// dragging: the first triangle's corners move alone; D carries the second triangle, R with it; R turns it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'D') { P.R = add(P.R, sub(w, P.D)); P.D = w; } else P[drag] = w;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

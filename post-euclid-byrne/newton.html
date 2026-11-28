@@ -1,0 +1,105 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Newton's Theorem (1687)</h1>
+  <p class="credit">Isaac Newton, Principia, 1687 · proof by Anne's theorem</p>
+  <p class="statement">If a circle touches all four sides of a quadrilateral, not a rhombus, the circle's centre
+  <span id="g-o"></span> lies on the line <span id="g-mn"></span> through the midpoints
+  <span id="g-mid"></span> of the two diagonals <span id="g-ac"></span>, <span id="g-bd"></span>.</p>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the points where the circle touches the sides.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 110, OX = 450, OY = 280;           // px per unit, where the circle's centre sits
+// the circle about O, of radius 1, and the points where it touches the sides, by their angles, counter-clockwise:
+// E on AB, F on BC, G on CD, H on DA (as on Pitot's page)
+const O = [0, 0];
+const init = { E: [200], F: [275], G: [15], H: [130] };
+let P = JSON.parse(JSON.stringify(init));
+const order = ['E', 'F', 'G', 'H'];
+const touch = k => [Math.cos(P[k][0] * Math.PI / 180), Math.sin(P[k][0] * Math.PI / 180)];
+handleAt = touch;
+// the corner where the tangents at two points of contact meet
+const corner = (p, q) => { const m = mid(p, q), d = len(m); return mul(m, 1 / (d * d)); };
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const E = touch('E'), F = touch('F'), G = touch('G'), H = touch('H');
+  const A = corner(H, E), B = corner(E, F), C = corner(F, G), D = corner(G, H);
+  const M = mid(A, C), N = mid(B, D);
+  g.clearRect(0, 0, W, Ht);
+  set('g-o', refDot()); set('g-mn', refLine(M, N, BLK, { dash: true })); set('g-mid', refDot(RED));
+  set('g-ac', refLine(A, C, RED)); set('g-bd', refLine(B, D, RED));
+
+  // the circle at full weight, the quadrilateral thin
+  ring(O, 1, BLK, PEN);
+  // the diagonals red, the line through their midpoints dashed, long both ways
+  seg(A, C, RED, PEN); seg(B, D, RED, PEN);
+  if (len(sub(N, M)) > 1e-3) { const u = mul(sub(N, M), 1 / len(sub(N, M)));
+    seg(add(M, mul(u, -6)), add(M, mul(u, 6)), BLK, PEN, DASH); }
+  seg(A, B, BLK, THIN); seg(B, C, BLK, THIN); seg(C, D, BLK, THIN); seg(D, A, BLK, THIN);
+  disc(M, RED); disc(N, RED); disc(O, BLK);
+
+  for (const k of order) { const t = toS(touch(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D]]) label(t, p, O);
+    label('O', O, add(O, [0.3, 0.3]));
+  }
+}
+
+// dragging a point of contact round the circle, kept between its neighbours so the quadrilateral stays closed
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of order) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y), a = (Math.atan2(w[1], w[0]) * 180 / Math.PI + 360) % 360, old = P[drag][0];
+    P[drag] = [a];
+    const angles = order.map(k => P[k][0]);
+    const gaps = angles.map((t, i) => (angles[(i + 1) % 4] - t + 360) % 360);
+    if (gaps.some(gp => gp >= 175 || gp < 5) || Math.abs(gaps.reduce((s, x) => s + x, 0) - 360) > 1e-6) P[drag] = [old];
+    draw(); return;
+  }
+  cv.style.cursor = order.some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

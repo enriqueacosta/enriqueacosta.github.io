@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bottema's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .statement p { margin: 0 0 0.3em; }
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.35em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; }
+  .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Bottema's Theorem (1959)</h1>
+  <p class="credit">Oene Bottema, 1959 · as a pirate's treasure, George Gamow, 1947</p>
+  <div class="statement">
+    <p>Put squares outwards on two sides of a triangle <span id="g-abc"></span>, join their far corners by
+    <span class="g-de"></span>, and let <span class="g-m"></span> be its middle point. Move the corner <span id="g-c"></span> as you like:
+    <span class="g-de"></span> moves, but <span class="g-m"></span> does not.</p>
+    <p>In fact, <span class="g-m"></span> stands at right angles over the
+    middle <span id="g-n"></span> of the third side <span id="g-ab"></span>, at half its length:</p>
+  </div>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the top corner, and the point stays put; drag the other two, and it follows them.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 70, OX = 320, OY = 400;            // px per unit, where A sits on the canvas
+// as on the book's page: the base AB, the top corner C
+const init = { A: [0, 0], B: [4, 0], C: [0.8, 2.25] };
+let P = JSON.parse(JSON.stringify(init));
+
+// the squares on CA and CB, outwards: D and E their corners across from C, F and G their others
+function figure() {
+  const { A, B, C } = P;
+  const D = rot(C, A, 90), F = rot(A, C, -90), E = rot(C, B, -90), G = rot(B, C, 90);
+  const M = mid(D, E), N = foot(M, A, B);
+  return { A, B, C, D, E, F, G, M, N };
+}
+
+
+function draw() {
+  const { A, B, C, D, E, F, G, M, N } = figure();
+  g.clearRect(0, 0, W, Ht);
+  // the statement's glyphs, from the figure as it lies: the triangle by its sides, the line joining the far corners
+  // thin, the corner C by its two sides
+  set('g-abc', refLines([[A, B, YEL], [B, C, BLUE], [C, A, RED]]));
+  set('g-de', refLine(D, E, BLK, { thin: true })); set('g-m', refDot());
+  set('g-c', refPoint(C, [[A, RED], [B, BLUE]]));
+  set('g-n', refDot(YEL)); set('g-ab', refLine(A, B, YEL));
+
+  // the squares red and blue, the base yellow, the line joining their far corners thin black, the middle's height
+  // yellow dashed, the middle a black dot; as on the book's page
+  // each square's sides off the triangle dashed
+  [[C, F], [F, D], [D, A]].forEach(([p, q]) => seg(p, q, RED, PEN, DASH));
+  [[B, E], [E, G], [G, C]].forEach(([p, q]) => seg(p, q, BLUE, PEN, DASH));
+  seg(A, C, RED, PEN); seg(C, B, BLUE, PEN);
+  seg(A, B, YEL, PEN);
+  seg(D, E, BLK, THIN);
+  seg(M, N, YEL, PEN, DASH);
+  disc(M, BLK);
+  disc(N, YEL);
+
+  for (const k of 'ABC') { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mid(A, B);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F], ['G', G]]) label(t, p, mid(O, C));
+    label('M', M, N); label('N', N, M);
+  }
+
+  // the display: the middle's height and the base, to scale
+  const mn = len(sub(N, M)), ab = len(sub(B, A));
+  const glyphs = [refLine(M, N, YEL, { dash: true, toScale: true }), '=', '½', refLine(A, B, YEL, { toScale: true })];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging; the top corner kept above the base, so the squares stay outwards
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of 'ABC') if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const old = P[drag]; P[drag] = toW(x, y);
+    if (cross(sub(P.B, P.A), sub(P.C, P.A)) < 0.3) P[drag] = old;
+    draw(); return;
+  }
+  cv.style.cursor = 'ABC'.split('').some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

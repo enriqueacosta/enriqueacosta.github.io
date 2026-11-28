@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anne's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .display { display: flex; gap: 0.5em; align-items: center; justify-content: center; font-style: italic;
+             margin: 0 auto 0.8em; min-height: 4em; }
+  .display .sign { font-size: 1.2em; min-width: 1em; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Anne's Theorem</h1>
+  <p class="credit">Pierre-Léon Anne, before 1850</p>
+  <p class="statement">Join a point <span id="g-x"></span> inside a quadrilateral, not a parallelogram, to its four corners. The triangles on opposite sides add
+  up equally exactly when the point lies on the line <span id="g-ef"></span> through the midpoints
+  <span id="g-mid"></span> of the two diagonals:</p>
+  <div class="display" id="display"></div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the point: on the line it holds, off it it does not. Drag the corners to change the quadrilateral.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 100, OX = 220, OY = 470;           // px per unit, where B sits on the canvas
+// the corners of the quadrilateral, counter-clockwise, and the point X
+const init = { A: [0.75, 3.35], B: [0, 0], C: [4.4, 0.05], D: [3.6, 2.9], X: [0.99, 1.19] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+// the middles of the diagonals, E of AC and F of BD
+const middles = () => [mid(P.A, P.C), mid(P.B, P.D)];
+
+function draw() {
+  const { A, B, C, D, X } = P, [E, F] = middles();
+  g.clearRect(0, 0, W, Ht);
+  set('g-x', refDot(PAPER)); set('g-ef', refLine(E, F, BLK, { dash: true })); set('g-mid', refDot(RED));
+
+  // the triangles on opposite sides in one colour, yellow on AB and CD, blue on BC and DA
+  poly([X, A, B], YEL); poly([X, C, D], YEL); poly([X, B, C], BLUE); poly([X, D, A], BLUE);
+  [A, B, C, D].forEach(p => seg(X, p, BLK, THIN));
+  // the diagonals red, the line through their midpoints black dashed, long both ways
+  seg(A, C, RED, PEN); seg(B, D, RED, PEN);
+  const u = mul(sub(F, E), 1 / (len(sub(F, E)) || 1));
+  seg(add(E, mul(u, -6)), add(E, mul(u, 6)), BLK, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, D, BLK, PEN); seg(D, A, BLK, PEN);
+  disc(E, RED); disc(F, RED); disc(X, '#fff');
+
+  for (const k of Object.keys(P)) { const t = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), add(C, D)), 1 / 4);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F]]) label(t, p, O);
+    label('P', X, add(X, [0, -0.5]));
+  }
+
+  // the display: the two pairs, each shape to scale, = on the line and ≠ off it
+  const tri = (p, q, col) => refFilledPoly([X, p, q], col, { toScale: true });
+  const yellow = area([X, A, B]) + area([X, C, D]), blue = area([X, B, C]) + area([X, D, A]);
+  const sign = Math.abs(yellow - blue) < 0.005 * area([A, B, C, D]) ? '=' : '≠';
+  document.getElementById('display').innerHTML = [tri(A, B, YEL), '+', tri(C, D, YEL),
+    `<span class="sign">${sign}</span>`, tri(B, C, BLUE), '+', tri(D, A, BLUE)].map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging: the point snaps onto the line when it comes near it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    let w = toW(x, y);
+    if (drag === 'X') { const [E, F] = middles(), f = foot(w, E, F); if (len(sub(w, f)) < 0.12) w = f; }
+    P[drag] = w; draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

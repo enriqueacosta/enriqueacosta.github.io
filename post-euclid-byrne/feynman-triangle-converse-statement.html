@@ -1,0 +1,157 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feynman's Triangle, the Converse, Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* each equation a row of glyphs */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; }
+  .display .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .cut { margin: 0 auto 0.8em; }
+  .cut input { display: block; width: 36em; max-width: 100%; margin: 0.4em auto 0; }
+  .cut .num { font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Feynman's Triangle, the Converse</h1>
+  <p class="credit">the converse of Robert Potts, 1859</p>
+  <p class="statement">Extend each side of a triangle <span id="g-pqr"></span> past its end by its own length,
+  going the same way round for all three <span id="g-ends"></span>. The triangle <span id="g-abc"></span> on the three new ends has seven times the area of the
+  first, and the line from each of its corners through the nearest corner of the first meets the opposite side
+  <span id="g-d"></span> one third of the way along.</p>
+  <div class="cut">Extend each side by <span class="num" id="sval"></span> times its own length instead:
+    <input type="range" id="s" min="0.2" max="4" step="0.01" value="1"></div>
+  <div><div class="display" id="areas"></div></div>
+  <div><div class="display" id="lengths"></div></div>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the black triangle, or move the extension.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+let S = 105, OX = 240, OY = 460;             // px per unit, where the origin sits on the canvas; refitted below
+// the corners of the first triangle, as on the book's page
+const init = { P: [1.3, 0.46], Q: [2.6, 0.91], R: [1.2, 1.83] };
+let P = JSON.parse(JSON.stringify(init));
+
+function fill(pts, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(...toS(pts[0]));
+  for (const p of pts.slice(1)) g.lineTo(...toS(p));
+  g.closePath(); g.fill();
+}
+
+// each side extended past its end by s times its length: RP to A, PQ to B, QR to C
+const ends = (X, Q, R, s) => [add(R, mul(sub(R, X), s)), add(X, mul(sub(X, Q), s)), add(Q, mul(sub(Q, R), s))];
+
+// the view fitted to the big triangle, when the extension moves (not while a corner is dragged)
+function fitView() {
+  const [A, B, C] = ends(P.P, P.Q, P.R, +document.getElementById('s').value);
+  const xs = [A[0], B[0], C[0]], ys = [A[1], B[1], C[1]];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  S = Math.min(105, 760 / (x1 - x0), 500 / (y1 - y0));
+  OX = 450 - (x0 + x1) / 2 * S; OY = 300 + (y0 + y1) / 2 * S;
+}
+
+function draw() {
+  const { Q, R } = P, X = P.P, s = +document.getElementById('s').value;
+  const [A, B, C] = ends(X, Q, R, s);
+  // the lines from the corners through the first triangle meet the opposite sides in D, E, F
+  const D = meet(A, X, B, C), E = meet(B, Q, C, A), F = meet(C, R, A, B);
+  g.clearRect(0, 0, W, Ht);
+  set('g-pqr', refFilledPoly([X, Q, R], BLK)); set('g-d', refDot());
+  // the first triangle with its three extensions, and the big triangle by its sides, as this figure draws them,
+  // both at twice the plain size
+  set('g-ends', refFilledPoly([X, Q, R], BLK, { scale: 2,
+    lines: [[X, R, BLUE, true], [R, A, BLUE], [Q, X, YEL, true], [X, B, YEL], [R, Q, RED, true], [Q, C, RED]] }));
+  const sides = [[B, D, BLK, true], [D, C, BLK], [C, E, BLK, true], [E, A, BLK], [A, F, BLK, true], [F, B, BLK]];
+  set('g-abc', refLines(sides, { scale: 2 }));
+
+  // the first triangle black; each side dashed in its colour, its extension solid; ABC black, the piece of each
+  // side up to the line's foot dashed; the lines on from the first triangle to the far sides thin
+  fill([X, Q, R], BLK);
+  seg(X, D, BLK, THIN); seg(Q, E, BLK, THIN); seg(R, F, BLK, THIN);
+  seg(B, D, BLK, PEN, DASH); seg(D, C, BLK, PEN);
+  seg(C, E, BLK, PEN, DASH); seg(E, A, BLK, PEN);
+  seg(A, F, BLK, PEN, DASH); seg(F, B, BLK, PEN);
+  seg(R, X, BLUE, PEN, DASH); seg(R, A, BLUE, PEN);
+  seg(X, Q, YEL, PEN, DASH); seg(X, B, YEL, PEN);
+  seg(Q, R, RED, PEN, DASH); seg(Q, C, RED, PEN);
+  disc(D); disc(E); disc(F);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O);
+    label('D', D, O); label('E', E, O); label('F', F, O);
+    label('P', X, O); label('Q', Q, O); label('R', R, O);
+  }
+
+  // the numbers only at a whole extension, 1, 2, 3, 4, where the slider snaps; between, the figure moves alone
+  const whole = Number.isInteger(s);
+  document.getElementById('sval').textContent = whole ? s : '…';
+  const cell =(x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const show = (id, glyphs, nums) => {
+    const el = document.getElementById(id);
+    el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+    el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+  };
+
+  // the areas: the big triangle by its sides, at twice the plain size, and the first filled, at the plain size
+  // the big triangle is 1 + 3s + 3s² times the first: 7, 19, 37, 61
+  const times = 1 + 3 * s + 3 * s * s;
+  show('areas', [refPoly([A, B, C], BLK, { scale: 2 }), '=', `${whole ? times : '…'} ×`, refFilledPoly([X, Q, R], BLK)], []);
+
+  // the lengths along BC: the piece up to the line's foot, s/(2s + 1) of the whole (1/3, 2/5, 3/7, 4/9),
+  // the bars to scale
+  const toScale = { toScale: true };
+  show('lengths', [refLine(B, D, BLK, { dash: true, ...toScale }), '=',
+    `${whole ? `${s}/${2 * s + 1}` : '…'} ${refLinePieces([[B, D, BLK, true], [D, C, BLK]], toScale)}`], []);
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['P', 'Q', 'R']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+// the slider snaps to a whole extension when near one, and the view refits
+document.getElementById('s').oninput = e => {
+  const v = +e.target.value, s = Math.round(v);
+  if (s >= 1 && Math.abs(v - s) < 0.1) e.target.value = s;
+  fitView(); draw();
+};
+document.getElementById('reset').onclick = () => {
+  P = JSON.parse(JSON.stringify(init)); document.getElementById('s').value = 1; fitView(); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+fitView(); draw();
+</script>
+</body></html>

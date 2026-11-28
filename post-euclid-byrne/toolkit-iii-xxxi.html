@@ -1,0 +1,104 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Angle in a Semicircle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each number under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Angle in a Semicircle</h1>
+  <p class="credit">Euclid, Elements III.31, c. 300 BC</p>
+  <p class="statement">Let <span class="g-ab"></span> be a diameter of a circle, through its centre
+  <span id="g-o"></span>. The angle formed by the lines from the ends of <span class="g-ab"></span> to any other point
+  of the circle is a right angle:</p>
+  <div><div class="display" id="display"></div></div>
+  <p class="statement">And conversely: if the lines from the ends of <span class="g-ab"></span> to a point make a right angle,
+  the point is on the circle.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the diameter's end and the point round the circle, or the circle's edge to size it.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 450, OY = 270;           // px per unit, where the centre starts
+// the centre O, fixed; R on the circle (its radius); P one end of the diameter (Q the other, through O), and the
+// point X, kept on the circle
+const O = [0, 0];
+const init = { R: [-1.8, 0], P: [-1.7, -0.6], X: [-0.5, 1.7] };
+let P = JSON.parse(JSON.stringify(init));
+const onCircle = k => { const r = len(sub(P.R, O)), d = sub(P[k], O); P[k] = add(O, mul(d, r / (len(d) || 1))); };
+for (const k of ['P', 'X']) onCircle(k);
+
+function draw() {
+  const { R, X } = P, A = P.P, B = sub(mul(O, 2), A);
+  const r = len(sub(R, O));
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED)); set('g-o', refDot());
+
+  // the circle black; the chord red; the lines from X to its ends blue; the angle at X yellow; the centre a black dot
+  ring(O, r, BLK, PEN);
+  sector(X, A, B, YEL, 30);
+  seg(X, A, BLUE, PEN); seg(X, B, BLUE, PEN);
+  seg(A, B, RED, PEN);
+  disc(O);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('P', A, O); label('Q', B, O); label('X', X, O);
+  }
+
+  // the display: the two angles, each as it lies in the figure
+  const n = x => x.toFixed(1) + '°', cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  // the display: the angle, as it lies in the figure
+  const glyphs = [refAngle(X, A, B, YEL), '=', '90°'];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+}
+
+// dragging: R sizes the circle; P and X slide round it, Q always opposite P
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    P[drag] = w; if (drag === 'R') { for (const k of ['P', 'X']) onCircle(k); } else onCircle(drag);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); for (const k of ['P', 'X']) onCircle(k); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Angle Outside a Triangle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each number under its glyph */
+  .display { display: inline-grid; grid-template-columns: repeat(5, auto); column-gap: 0.5em; row-gap: 0.1em;
+             align-items: center; justify-items: center; font-style: italic; margin: 0 auto 0.8em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Angle Outside a Triangle</h1>
+  <p class="credit">Euclid, Elements I.32, c. 300 BC</p>
+  <p class="statement">An exterior angle of a triangle, made by extending a side, equals the sum of the two
+  opposite interior angles.</p>
+  <!-- each angle drawn at its size, following the corners -->
+  <div class="display" id="display"></div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 330, OY = 430;           // px per unit, where A sits up from B
+// the corners, as on the book's page
+const init = { A: [0, 3], B: [-1, 0], C: [2.5, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // BA produced beyond A; and the line through A parallel to BC, E on C's side, F on B's
+  const D = along(B, A, 1.6);
+  const u = mul(sub(C, B), 1 / len(sub(C, B))), E = add(A, mul(u, 2.2)), F = add(A, mul(u, -2.2));
+  g.clearRect(0, 0, W, Ht);
+
+  // the angle outside, CAD, blue, its arc wider; the angles opposite, B yellow, C red, carried to A along the
+  // parallel AE (prop. I.29), fill it: C's between AC and AE, B's between AE and AD
+  sector(A, C, D, BLUE, 46);
+  sector(B, A, C, YEL, 34); sector(C, B, A, RED, 34);
+  sector(A, C, E, RED, 34); sector(A, E, D, YEL, 34);
+  seg(A, E, BLK, THIN, DASH); seg(A, D, BLK, THIN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, G); label('B', B, G); label('C', C, G); label('D', D, A);
+  }
+  // the display: each angle as a wedge at its true size, the angle outside whole
+  const da = angleAt(A, B, C), db = angleAt(B, A, C), dc = angleAt(C, A, B);
+  const out = angleAt(A, C, D);
+  // under each glyph its measure in degrees
+  const n = x => x.toFixed(1) + '°', cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const flat = { flat: true };
+  const glyphs = [refAngle(B, A, C, YEL, flat), '+', refAngle(C, A, B, RED, flat), '=', refAngle(A, C, D, BLUE, flat)];
+  const nums = [n(db), '+', n(dc), '=', n(out)];
+  set('display', glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join(''));
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

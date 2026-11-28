@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Parallelogram</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; align-items: center; justify-items: center; margin: 0 auto 0.6em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Parallelogram</h1>
+  <p class="credit">Euclid, Elements I.34, c. 300 BC</p>
+  <!-- the statement in glyphs: each pair of opposite sides one colour, the second dashed -->
+  <p class="statement">In a quadrilateral, if <span class="g-ab"></span> is parallel to <span class="g-dc"></span> and
+  <span class="g-ad"></span> is parallel to <span class="g-bc"></span>, then the opposite sides are equal,
+  <span class="g-ab"></span> = <span class="g-dc"></span>,
+  <span class="g-ad"></span> = <span class="g-bc"></span>, and so are the opposite angles:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Drag three corners; the fourth keeps the sides parallel.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 220, OY = 400;           // px per unit, where A sits on the canvas
+// three corners; the fourth, C, is B carried as A is carried to D
+const init = { A: [0, 0], B: [4.2, 0], D: [1.3, 2.8] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, D } = P;
+  const C = add(B, sub(D, A));
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED)); set('g-dc', refLine(D, C, RED, { dash: true }));
+  set('g-ad', refLine(A, D, BLUE)); set('g-bc', refLine(B, C, BLUE, { dash: true }));
+
+  // the opposite sides one colour each, AB and DC red, AD and BC blue, the second of each dashed; the opposite
+  // angles yellow, at A and C filled, at B and D outlined
+  sector(A, B, D, YEL, 38); sector(C, D, B, YEL, 38);
+  sector(B, C, A, YEL, 38, true); sector(D, A, C, YEL, 38, true);
+  seg(A, B, RED, PEN); seg(D, C, RED, PEN, DASH); seg(A, D, BLUE, PEN); seg(B, C, BLUE, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(A, C), 1 / 2);
+    label('A', A, O); label('B', B, O); label('C', C, O); label('D', D, O);
+  }
+
+  // the display: the opposite angles, as wedges at their true size and turn, the pair at A and C filled, at B and D outlined
+  const glyphs = [refAngle(A, B, D, YEL), '=', refAngle(C, D, B, YEL), ',',
+    refAngle(B, C, A, YEL, { outline: true }), '=', refAngle(D, A, C, YEL, { outline: true })];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

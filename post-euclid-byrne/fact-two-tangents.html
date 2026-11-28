@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Tangents</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Two Tangents</h1>
+  <p class="credit">a corollary later editors add to Euclid, Elements III.36; not in Euclid's text</p>
+  <p class="statement">The two tangents (<span class="g-qa"></span>, <span class="g-qb"></span>) to a circle <span id="g-circle"></span> through a point <span class="g-q"></span> are found by drawing
+  the circle <span id="g-diam"></span> with diameter between the circle centre <span id="g-o"></span> and
+  <span class="g-q"></span>, and finding the intersection points <span id="g-ab"></span>. Note that
+  <span id="angA"></span> = <span id="angB"></span> = 90°, each the angle in a semicircle, and that
+  <span class="g-qa"></span> = <span class="g-qb"></span>.</p>
+  <canvas id="c" width="900" height="400"></canvas>
+  <div class="controls">
+    Drag the point outside the circle, or the circle's edge to size it.
+    <label><input type="checkbox" id="how" checked> construction</label>
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 410, OY = 205;           // px per unit, where the centre starts
+// the centre O, fixed; R on the circle (its radius), and P the point the tangents are drawn from, kept outside
+const O = [0, 0];
+const init = { R: [-1.4, 0], P: [2.2, 0.75] };
+let P = JSON.parse(JSON.stringify(init));
+const outside = () => { const r = len(sub(P.R, O)), d = sub(P.P, O), k = len(d) || 1;
+  if (k < 1.08 * r) P.P = add(O, mul(d, 1.08 * r / k)); };
+outside();
+
+function draw() {
+  const { R } = P, Q = P.P;
+  const r = len(sub(R, O)), d = len(sub(Q, O)), t = Math.acos(r / d) * 180 / Math.PI;
+  // the points of contact, where the radius makes a right angle with the tangent
+  const u = mul(sub(Q, O), r / d), A = rot(add(O, u), O, t), B = rot(add(O, u), O, -t);
+  g.clearRect(0, 0, W, Ht);
+  set('g-qa', refLine(Q, A, RED)); set('g-qb', refLine(Q, B, RED));
+  set('g-circle', refCircle(BLK)); set('g-diam', refCircle(BLK, { thin: true, dash: true }));
+  set('g-q', refDot(RED)); set('g-o', refDot()); set('g-ab', refDot(PAPER));
+
+  // how the points of contact are found: the circle on the line from the centre to the point as diameter, thin
+  // and dashed, cuts the circle in them; the radii to them thin blue, at right angles to the tangents there (III.31),
+  // yellow
+  if (document.getElementById('how').checked) {
+    seg(O, Q, BLK, THIN); ring(mid(O, Q), d / 2, BLK, THIN, DASH);
+    sector(A, O, Q, YEL, 26); sector(B, O, Q, YEL, 26);
+    seg(O, A, BLUE, THIN); seg(O, B, BLUE, THIN);
+  }
+
+  // the circle black; the tangents red; the centre a black dot, the point a red one, the points of contact white
+  ring(O, r, BLK, PEN);
+  seg(Q, A, RED, PEN); seg(Q, B, RED, PEN);
+  disc(O);
+  disc(Q, RED); disc(A, '#fff'); disc(B, '#fff');
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('P', Q, O); label('A', A, O); label('B', B, O);
+    label('O', O, Q);
+  }
+
+  // the statement's two right angles, each as it lies in the figure
+  set('angA', refAngle(A, O, Q, YEL));
+  set('angB', refAngle(B, O, Q, YEL));
+
+}
+
+// dragging: R sizes the circle; P moves, kept outside it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y); outside();
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('how').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); outside(); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

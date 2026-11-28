@@ -1,0 +1,120 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feynman's Triangle, the Converse</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Feynman's Triangle, the Converse</h1>
+  <p class="credit">the converse of Robert Potts, 1859</p>
+  <p class="statement">Extend each side of a triangle <span id="g-pqr"></span> past its end by its own length,
+  going the same way round for all three <span id="g-ends"></span>. The triangle <span id="g-abc"></span> on the
+  three new ends has seven times the area of the first, and the line from each of its corners through the nearest
+  corner of the first meets the opposite side one third of the way along.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the black triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+let S = 105, OX = 240, OY = 460;             // px per unit, where the origin sits on the canvas; fitted below
+// the corners of the first triangle, as on the book's page
+const init = { P: [1.3, 0.46], Q: [2.6, 0.91], R: [1.2, 1.83] };
+let P = JSON.parse(JSON.stringify(init));
+
+function fill(pts, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(...toS(pts[0]));
+  for (const p of pts.slice(1)) g.lineTo(...toS(p));
+  g.closePath(); g.fill();
+}
+
+// each side extended past its end by its own length: RP to A, PQ to B, QR to C
+const ends = (X, Q, R) => [add(R, sub(R, X)), add(X, sub(X, Q)), add(Q, sub(Q, R))];
+
+// the view fitted to the big triangle, at the start and on reset (not while a corner is dragged)
+function fitView() {
+  const [A, B, C] = ends(P.P, P.Q, P.R);
+  const xs = [A[0], B[0], C[0]], ys = [A[1], B[1], C[1]];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  S = Math.min(105, 760 / (x1 - x0), 500 / (y1 - y0));
+  OX = 450 - (x0 + x1) / 2 * S; OY = 300 + (y0 + y1) / 2 * S;
+}
+
+function draw() {
+  const { Q, R } = P, X = P.P;
+  const [A, B, C] = ends(X, Q, R);
+  // the line from A through the first triangle meets BC in D
+  const D = meet(A, X, B, C);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the book's page: the first triangle black; the six about it in pairs, AQR and ACQ yellow, BRP and BAR
+  // red, CPQ blue with PBD and PDC; the sides of the first dashed in the colour of their extensions, RA blue,
+  // QC red, BQ black; AQ, BR, CP black dashed, PD black; ABC black, BC yellow, dashed to D
+  fill([X, Q, R], BLK);
+  fill([A, Q, R], YEL); fill([A, C, Q], YEL);
+  fill([B, R, X], RED); fill([B, A, R], RED);
+  fill([C, X, Q], BLUE); fill([X, B, D], BLUE); fill([X, D, C], BLUE);
+  seg(A, Q, BLK, PEN, DASH); seg(B, R, BLK, PEN, DASH); seg(C, X, BLK, PEN, DASH);
+  seg(X, D, BLK, PEN); seg(B, Q, BLK, PEN);
+  seg(A, R, BLUE, PEN); seg(R, X, BLUE, PEN, DASH);
+  seg(C, Q, RED, PEN); seg(Q, R, RED, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, D, YEL, PEN, DASH); seg(D, C, YEL, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O); label('D', D, O);
+    label('P', X, O); label('Q', Q, O); label('R', R, O);
+  }
+
+  // the glyphs: the first triangle, at the plain size; the first with its three extensions and the big
+  // triangle by its sides, both at twice that
+  set('g-pqr', refFilledPoly([X, Q, R], BLK));
+  set('g-ends', refFilledPoly([X, Q, R], BLK,
+    { lines: [[R, Q, RED, true], [Q, C, RED], [Q, B, BLK], [X, R, BLUE, true], [R, A, BLUE]], scale: 2 }));
+  set('g-abc', refLines(
+    [[A, B, BLK], [B, D, YEL, true], [D, C, YEL], [C, A, BLK]], { scale: 2 }));
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['P', 'Q', 'R']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); fitView(); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+fitView();
+draw();
+</script>
+</body></html>

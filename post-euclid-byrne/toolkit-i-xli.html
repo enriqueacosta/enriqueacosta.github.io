@@ -1,0 +1,99 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Area of a Triangle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Area of a Triangle</h1>
+  <p class="credit">Euclid, Elements I.37 and I.41, c. 300 BC</p>
+  <p class="statement">A triangle is half the parallelogram it makes with a turned copy of itself, so half its
+  base times its height:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="460"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 260, OY = 380;           // px per unit, where B sits on the canvas
+// the triangle's corners
+const init = { A: [0.8, 2.2], B: [0, 0], C: [2.4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const { A, B, C } = P;
+  // D, where B goes when the triangle turns half a turn about the middle of AC; H, the foot of the height
+  const D = add(A, sub(C, B)), H = foot(A, B, C);
+  g.clearRect(0, 0, W, Ht);
+
+  // the triangle red, its turned copy blue; the parallelogram's sides and diagonal thin, the base black, the
+  // height dashed, the base's line produced thin where the foot falls beyond it
+  poly([A, B, C], RED); poly([A, C, D], BLUE);
+  [[B, A], [A, D], [D, C], [A, C]].forEach(([u, v]) => seg(u, v, BLK, THIN));
+  const t = dot(sub(H, B), sub(C, B)) / dot(sub(C, B), sub(C, B));
+  if (t < 0) seg(H, B, BLK, THIN); else if (t > 1) seg(C, H, BLK, THIN);
+  seg(B, C, BLK, PEN);
+  seg(A, H, BLK, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mid(A, C);
+    label('A', A, O); label('B', B, O); label('C', C, O); label('D', D, O); label('H', H, A);
+  }
+
+  // the display: the shapes to scale, the base and the height as bars to scale
+  const bar = (p, q, dash) => refLine(p, q, BLK, { dash, toScale: true });
+  const cell = x => `<span>${x}</span>`;
+  const glyphs = [refFilledPoly([A, B, C], RED, { toScale: true }), '=', '½',
+                  refFilledPolys([[[A, B, C], RED], [[A, C, D], BLUE]], { toScale: true }), '=', '½', '×', bar(B, C), '×', bar(A, H, true)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(cell).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

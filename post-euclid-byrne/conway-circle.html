@@ -1,0 +1,118 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Conway Circle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+  /* the display: the line from D to its end, and the three tangents it is made of, to scale */
+  .display { display: inline-grid; grid-template-columns: repeat(7, auto); column-gap: 0.5em;
+             align-items: center; justify-items: center; margin: 0 auto 0.8em; }
+</style></head>
+<body>
+<main>
+  <h1>The Conway Circle (by 2002)</h1>
+  <p class="credit">John Horton Conway, by 2002</p>
+  <p class="statement">Extend each side of a triangle <span id="g-abc"></span> past each of its corners, by the length of the
+  side opposite that corner. The six ends lie on one circle <span id="g-circle"></span>.</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 38, OX = 400, OY = 370;              // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [-0.8, 3.9], B: [0, 0], C: [4, 2] };
+let P = JSON.parse(JSON.stringify(init));
+
+// p → q extended beyond q by the length l
+const extend = (p, q, l) => { const d = sub(q, p); return add(q, mul(d, l / len(d))); };
+// the centre of the circle inside, each corner weighed by the side opposite it
+const incentre = (a, b, c) => { const la = len(sub(b, c)), lb = len(sub(c, a)), lc = len(sub(a, b));
+  return mul(add(add(mul(a, la), mul(b, lb)), mul(c, lc)), 1 / (la + lb + lc)); };
+
+
+function draw() {
+  const { A, B, C } = P;
+  const I = incentre(A, B, C), D = foot(I, B, C), E = foot(I, C, A), F = foot(I, A, B);
+  // the tangents from each corner, equal in pairs: from A red, from B blue, from C yellow
+  const ta = len(sub(F, A)), tb = len(sub(B, D)), tc = len(sub(C, E));
+  // each side extended beyond each corner by the side opposite, as the tangents it is made of
+  const runs = [
+    [B, A, [[tb, BLUE], [tc, YEL]]], [C, A, [[tc, YEL], [tb, BLUE]]],
+    [A, B, [[ta, RED], [tc, YEL]]], [C, B, [[tc, YEL], [ta, RED]]],
+    [A, C, [[ta, RED], [tb, BLUE]]], [B, C, [[tb, BLUE], [ta, RED]]],
+  ];
+  const ends = runs.map(([p, q, pieces]) => extend(p, q, pieces[0][0] + pieces[1][0]));
+  const end = ends[5], R = len(sub(end, I));
+  g.clearRect(0, 0, W, Ht);
+  // the statement's glyphs, as the book's: the triangle by the six tangents its sides are made of, a little larger
+  // than a plain shape, and the circle through the six ends
+  set('g-abc', refLines([[A, F, RED], [F, B, BLUE], [B, D, BLUE], [D, C, YEL], [C, E, YEL], [E, A, RED]], { scale: 1.5 }));
+  set('g-circle', refCircle(BLK));
+
+  // as on the book's page: the circle inside dashed, the radii, the right angle at D, the tangents and the extensions
+  // in their colours, the circle through the six ends in front.  Not as the book's, and kept on purpose: three dashed
+  // lines from I to ends, the two on BC and one on AB, where the book draws one, so the equal lines show as the
+  // corners move; and the six ends as dots, which the book has on the chapter's opening page only
+  sector(D, I, end, RED, 22);
+  ring(I, len(sub(D, I)), BLK, PEN, DASH);
+  seg(I, D, BLK, PEN); seg(I, E, BLK, PEN); seg(I, F, BLK, PEN); seg(I, end, BLK, PEN, DASH); seg(I, ends[3], BLK, PEN, DASH); seg(I, ends[0], BLK, PEN, DASH);
+  seg(A, F, RED, PEN); seg(F, B, BLUE, PEN); seg(B, D, BLUE, PEN); seg(D, C, YEL, PEN); seg(C, E, YEL, PEN); seg(E, A, RED, PEN);
+  for (const [p, q, pieces] of runs) {
+    const mid = extend(p, q, pieces[0][0]);
+    seg(q, mid, pieces[0][1], PEN); seg(mid, extend(p, q, pieces[0][0] + pieces[1][0]), pieces[1][1], PEN);
+  }
+  ring(I, R, BLK, PEN);
+  for (const p of ends) disc(p);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O);
+    label('D', D, I); label('E', E, I); label('F', F, I); label('I', I, add(I, [0.3, 0.4]));
+  }
+
+  // the display: from D out to the end beyond C, one tangent of each colour, half the way round the triangle
+  const bar = pieces => refLinePieces(pieces, { toScale: true });
+  const glyphs = [bar([[C, E, YEL], [B, D, BLUE], [A, F, RED]]), '=', bar([[C, E, YEL]]), '+', bar([[B, D, BLUE]]), '+', bar([[A, F, RED]])];
+  set('display', glyphs.map(x => `<span>${x}</span>`).join(''));
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

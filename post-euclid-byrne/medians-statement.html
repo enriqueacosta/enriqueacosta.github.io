@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the Medians Meet, Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: grid; grid-template-columns: auto auto; column-gap: 0.4em; row-gap: 0.3em;
+             justify-content: center; align-items: center; font-style: italic; margin: 0 auto 1em; }
+  .display .left { justify-self: end; } .display .right { justify-self: start; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Where the Medians Meet (c. 250 BC)</h1>
+  <p class="credit">Archimedes, On the Equilibrium of Planes and The Method, c. 250 BC</p>
+  <p class="statement">In any triangle <span id="g-abc"></span>, the lines (<span id="g-am"></span>, <span id="g-bn"></span>, <span id="g-cp"></span>) from each corner to the middle of the side opposite
+  meet in one point <span id="g-g"></span>, and each is cut there at its third part:</p>
+  <!-- each part drawn to scale, as in the book, its length following the corners -->
+  <div class="display" id="display"></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 230, OY = 400;           // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [1.0, 3.1], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // the middle points M, N, P of BC, CA, AB, and G where the medians meet, a third of the way up each
+  const M = along(B, C, 1 / 2), N = along(C, A, 1 / 2), Pm = along(A, B, 1 / 2);
+  const G = mul(add(add(A, B), C), 1 / 3);
+  g.clearRect(0, 0, W, Ht);
+  // the statement's glyphs: each median, its third dashed, a little longer than a plain bar, as the book's
+  set('g-am', refLinePieces([[A, G, RED], [G, M, RED, true]], { scale: 1.5 }));
+  set('g-bn', refLinePieces([[B, G, BLUE], [G, N, BLUE, true]], { scale: 1.5 }));
+  set('g-cp', refLinePieces([[C, G, YEL], [G, Pm, YEL, true]], { scale: 1.5 }));
+  set('g-g', refDot()); set('g-abc', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
+
+  // as on the main page, without the proof's pieces: the triangle, the medians, and the point where they meet
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  // each median in its own colour, its third, from G to the side, dashed: AM red, BN blue, CP yellow
+  seg(A, G, RED, PEN); seg(G, M, RED, PEN, DASH);
+  seg(B, G, BLUE, PEN); seg(G, N, BLUE, PEN, DASH);
+  seg(C, G, YEL, PEN); seg(G, Pm, YEL, PEN, DASH);
+  disc(G);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, G); label('B', B, G); label('C', C, G);
+    label('M', M, G); label('N', N, G); label('P', Pm, G); label('G', G, add(G, [0.25, 0.3]));
+  }
+  // the display: each median's longer part = twice its third, the bars to scale, aligned at the =
+  const bar = (p, q, col, dash) => refLine(p, q, col, { dash, toScale: true });
+  set('display', [[A, M, RED, ''], [B, N, BLUE, ''], [C, Pm, YEL, 'and ']]
+    .map(([v, m, col, and], i) => `<span class="left">${and}${bar(v, G, col)}</span>` +
+      `<span class="right">= twice ${bar(G, m, col, true)}${i < 2 ? ',' : '.'}</span>`).join(''));
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

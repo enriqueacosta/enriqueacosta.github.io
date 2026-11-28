@@ -1,0 +1,125 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Angles and a Side</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Two Angles and a Side</h1>
+  <p class="credit">Euclid, Elements I.26, c. 300 BC</p>
+  <!-- the statement in glyphs: in each case the given side solid in both triangles, what follows dashed in the second -->
+  <p class="statement">Two triangles with two angles
+  <span id="g-a"></span>,
+  <span id="g-b"></span>
+  equal, and one side equal, are congruent: their other two sides are equal, and so is their third angle
+  <span id="g-c"></span>.
+  The equal side can be the one between those angles, <span id="g-ab"></span> (above), or the one opposite one of
+  them, <span id="g-bc"></span> (below).</p>
+  <canvas id="c" width="900" height="660"></canvas>
+  <div class="controls">
+    In each case, drag the corners of the first triangle; drag the second by its corner, and turn it by its far end.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 90, OY = 640;             // px per unit, where the origin sits on the canvas
+const CAPTION_Y = { 1: 22, 2: 326 };         // each case's caption, in canvas px
+const CAPTION = { 1: 'the side between the two angles', 2: 'the side opposite one of the two angles' };
+// each case's first triangle, its second's corner D, and R, the handle that turns it
+const init = {
+  A1: [0.5, 6.55], B1: [0.2, 5], C1: [2.75, 3.95], D1: [3.55, 6.45], R1: [4.55, 4.05],
+  A2: [0.5, 3.15], B2: [0.2, 1.6], C2: [2.75, 0.55], D2: [3.55, 3.05], R2: [4.55, 0.65],
+};
+let P = JSON.parse(JSON.stringify(init));
+
+// the second triangle, the first moved and turned: DE along DR as long as AB, DF as long as AC, turned from DE as AC is from AB
+function second(A, B, C, D, R) {
+  const u = mul(sub(R, D), 1 / len(sub(R, D)));
+  const turn = Math.atan2(cross(sub(B, A), sub(C, A)), dot(sub(B, A), sub(C, A))) * 180 / Math.PI;
+  const E = add(D, mul(u, len(sub(B, A))));
+  const F = add(D, mul(sub(rot(add(D, u), D, turn), D), len(sub(C, A))));
+  return { E, F };
+}
+
+// one case: the two given angles filled in both triangles; the third outlined in the second, as it follows; each side
+// listed in `follows` dashed in the second triangle
+function drawCase(n, follows) {
+  const A = P['A' + n], B = P['B' + n], C = P['C' + n], D = P['D' + n], R = P['R' + n];
+  const { E, F } = second(A, B, C, D, R);
+  const dash = side => follows.includes(side) ? DASH : undefined;
+  // the statement's glyphs, from the first case: the two angles and the third, level, and the two sides
+  if (n === 1) {
+    set('g-a', refAngle(A, B, C, YEL, { flat: true })); set('g-b', refAngle(B, A, C, BLUE, { flat: true }));
+    set('g-c', refAngle(F, D, E, RED, { flat: true, outline: true }));
+    set('g-ab', refLine(A, B, RED)); set('g-bc', refLine(B, C, YEL));
+  }
+
+  sector(A, B, C, YEL, 34); sector(B, A, C, BLUE, 34); sector(C, A, B, RED, 34);
+  seg(A, B, RED, PEN); seg(A, C, BLUE, PEN); seg(B, C, YEL, PEN);
+
+  sector(D, E, F, YEL, 34); sector(E, D, F, BLUE, 34); sector(F, D, E, RED, 34, true);
+  seg(D, E, RED, PEN, dash('AB')); seg(D, F, BLUE, PEN, dash('AC')); seg(E, F, YEL, PEN, dash('BC'));
+  // the turning handle's guide, drawn only past E, not over the red side
+  if (len(sub(R, D)) > len(sub(E, D))) seg(E, R, BLK, THIN, DASH);
+
+  g.fillStyle = '#555'; g.font = 'italic 16px "New Computer Modern", Georgia, serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(CAPTION[n], W / 2, CAPTION_Y[n] * fit);
+
+  if (document.getElementById('labels').checked) {
+    const G1 = mul(add(add(A, B), C), 1 / 3), G2 = mul(add(add(D, E), F), 1 / 3);
+    label('A', A, G1); label('B', B, G1); label('C', C, G1);
+    label('D', D, G2); label('E', E, G2); label('F', F, G2);
+  }
+}
+
+function draw() {
+  g.clearRect(0, 0, W, Ht);
+  drawCase(1, ['AC', 'BC']);
+  drawCase(2, ['AB', 'AC']);
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+}
+
+// dragging: the first triangles' corners move alone; D carries its second triangle, R with it; R turns it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag[0] === 'D') {
+      const r = 'R' + drag[1];
+      P[r] = add(P[r], sub(w, P[drag])); P[drag] = w;
+    } else P[drag] = w;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

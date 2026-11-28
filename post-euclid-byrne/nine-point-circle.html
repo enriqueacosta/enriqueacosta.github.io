@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Nine-Point Circle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .statement p, .statement ul { margin: 0 0 0.3em; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Nine-Point Circle (1821)</h1>
+  <p class="credit">Charles-Julien Brianchon and Jean-Victor Poncelet, 1821 · Karl Wilhelm Feuerbach, 1822</p>
+  <div class="statement">
+    <p>In any triangle, these nine points lie on one circle:</p>
+    <ul>
+      <li>the middle points of the sides;</li>
+      <li>the feet of the heights;</li>
+      <li>the middle points of the lines from the corners to the point where the
+      heights meet.</li>
+    </ul>
+  </div>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 230, OY = 480;           // px per unit, where B sits on the canvas
+const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function rightAngle(v, p, q, col) {   // the sector at v between v→p and v→q
+  const a = toS(v), r = 22;
+  const ang = x => { const s = toS(x); return Math.atan2(s[1] - a[1], s[0] - a[0]); };
+  let a1 = ang(p), d = ang(q) - a1;
+  while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  g.fillStyle = col; g.beginPath(); g.moveTo(...a); g.arc(a[0], a[1], r, a1, a1 + d, d < 0); g.fill();
+}
+
+function draw() {
+  const { A, B, C } = P;
+  const D = mid(B, C), E = mid(C, A), F = mid(A, B);
+  const K = foot(A, B, C), L = foot(B, C, A), M = foot(C, A, B);
+  const H = meet(A, K, B, L);
+  const X = mid(A, H), Y = mid(B, H), Z = mid(C, H), N = mid(D, X);
+  g.clearRect(0, 0, W, Ht);
+
+  // the circle, the right angles, the thin perpendiculars, the dashed rectangle, the
+  // diameters, and the triangle over them
+  const n = toS(N); g.strokeStyle = RED; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(n[0], n[1], Math.hypot(...sub(D, N)) * S * fit, 0, 2 * Math.PI); g.stroke();
+  rightAngle(K, D, X, RED); rightAngle(L, E, Y, BLUE); rightAngle(M, F, Z, YEL);
+  seg(A, K, BLK, THIN); seg(B, L, BLK, THIN); seg(C, M, BLK, THIN);
+  [[F, E], [E, Z], [Z, Y], [Y, F]].forEach(([p, q]) => seg(p, q, BLK, PEN, DASH));
+  seg(D, X, RED, PEN); seg(E, Y, BLUE, PEN); seg(F, Z, YEL, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  // the corners that can be dragged
+  for (const k of 'ABC') { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 9, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, G); label('B', B, G); label('C', C, G);
+    label('D', D, G); label('E', E, G); label('F', F, G);
+    label('K', K, H); label('L', L, H); label('M', M, H);
+    label('H', H, add(H, [0.3, 0.3]));
+    label('X', X, add(X, [-0.3, 0])); label('Y', Y, add(Y, [0, 0.3])); label('Z', Z, add(Z, [0, 0.3]));
+    label('N', N, add(N, [0.3, -0.3]));
+  }
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of 'ABC') { const s = toS(P[k]);
+    if (Math.hypot(s[0] - x, s[1] - y) < 18) { drag = k; cv.setPointerCapture(e.pointerId); } }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = 'ABC'.split('').some(k => { const s = toS(P[k]);
+    return Math.hypot(s[0] - x, s[1] - y) < 18; }) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

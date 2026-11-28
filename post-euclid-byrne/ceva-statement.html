@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Lines Meeting</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .statement p { margin: 0 0 0.3em; }
+  /* the display: each ratio a fraction, its number under it */
+  .display { display: inline-grid; column-gap: 0.6em; row-gap: 0.35em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; min-height: 5em; }
+  .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Ceva's Theorem (1678)</h1>
+  <p class="credit">Giovanni Ceva, 1678 · proved before him by Yusuf al-Mu'taman, king of Saragossa, 11th century</p>
+  <div class="statement">
+    <p>Three lines from the corners of a triangle to the opposite sides meet in one point exactly when these three ratios multiply to one:</p>
+  </div>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Slide the point on a side until the three lines meet, or drag the corners.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 130, OX = 190, OY = 430;           // px per unit, where B sits on the canvas
+// the corners, and how far along its side each point lies: D from B to C, E from C to A, F from A to B
+const start = [[0.7, 2.75], [0, 0], [4, 0], [1.35, 0.65]];
+const part = (a, b, c, p) => { const d = meet(a, p, b, c); return len(sub(d, b)) / len(sub(c, b)); };
+const init = { A: start[0], B: start[1], C: start[2],
+  d: part(start[0], start[1], start[2], start[3]), e: part(start[1], start[2], start[0], start[3]), f: part(start[2], start[0], start[1], start[3]) };
+let P = JSON.parse(JSON.stringify(init));
+const ratio = t => t / (1 - t);
+const points = () => ({ A: P.A, B: P.B, C: P.C, d: along(P.B, P.C, P.d), e: along(P.C, P.A, P.e), f: along(P.A, P.B, P.f) });
+handleAt = k => points()[k];
+
+
+function draw() {
+  const { A, B, C } = P, { d: D, e: E, f: F } = points();
+  const product = ratio(P.d) * ratio(P.e) * ratio(P.f), meeting = Math.abs(product - 1) < 1e-6;
+  g.clearRect(0, 0, W, Ht);
+
+  // the three lines black, each side one colour, its second piece dashed, as on the book's page
+  seg(A, D, BLK, THIN); seg(B, E, BLK, THIN); seg(C, F, BLK, THIN);
+  const dash = DASH;
+  seg(B, D, RED, PEN); seg(D, C, RED, PEN, dash);
+  seg(C, E, YEL, PEN); seg(E, A, YEL, PEN, dash);
+  seg(A, F, BLUE, PEN); seg(F, B, BLUE, PEN, dash);
+  // the point, once they meet
+  if (meeting) disc(meet(A, D, B, E), BLK);
+
+  for (const k of Object.keys(P)) { const s = toS(handleAt(k)); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F]]) label(t, p, G);
+  }
+
+  // the display: each piece to scale
+  const pieces = [[B, D], [D, C], [C, E], [E, A], [A, F], [F, B]].map(([p, q]) => len(sub(p, q)));
+  const bar = (p, q, col, dash) => refLine(p, q, col, { dash, toScale: true });
+  const glyphs = [
+    frac(bar(B, D, RED), bar(D, C, RED, true)), '×',
+    frac(bar(C, E, YEL), bar(E, A, YEL, true)), '×',
+    frac(bar(A, F, BLUE), bar(F, B, BLUE, true)), '=', meeting ? '1' : '',
+  ];
+  const n = x => x.toFixed(2);
+  const nums = [n(ratio(P.d)), '×', n(ratio(P.e)), '×', n(ratio(P.f)), '=', meeting ? '1' : n(product)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => displayCell(x)).join('') +
+    nums.map(x => `<span class="num">${x}</span>`).join('');
+}
+
+// dragging: the corners anywhere, each point along its side; near where the lines meet, it settles there
+const sliding = { d: ['B', 'C', 'e', 'f'], e: ['C', 'A', 'd', 'f'], f: ['A', 'B', 'd', 'e'] };
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag in sliding) {
+      const [from, to, one, two] = sliding[drag], a = P[from], b = P[to], side = sub(b, a);
+      let t = Math.min(0.95, Math.max(0.05, dot(sub(w, a), side) / dot(side, side)));
+      const r = 1 / (ratio(P[one]) * ratio(P[two])), exact = r / (1 + r);
+      if (Math.abs(t - exact) * len(side) * S * fit < 10) t = exact;
+      P[drag] = t;
+    } else {
+      const old = P[drag]; P[drag] = w;
+      if (Math.abs(cross(sub(P.B, P.A), sub(P.C, P.A))) < 0.3) P[drag] = old;
+    }
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

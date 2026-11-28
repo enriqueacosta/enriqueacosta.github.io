@@ -1,0 +1,95 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Fermat Point Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Fermat Point (1640s)</h1>
+  <p class="credit">Pierre de Fermat's question, 1640s · the lines Thomas Simpson, 1750, and Heinen, 1834</p>
+  <p class="statement">Draw equilateral triangles outwards on the sides of a triangle <span id="g-abc"></span> whose
+  angles are all less than 120°. The lines joining each far corner to the opposite corner are equal,
+  <span id="g-ax"></span> = <span id="g-by"></span> = <span id="g-cz"></span>,
+  meet in one point <span id="g-f"></span>, and make equal angles of 60° there.</p>
+  <canvas id="c" width="900" height="600"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 300, OY = 330;            // px per unit, where B sits on the canvas
+const init = { A: [0.7, 2], B: [0, 0], C: [3, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // outwards is to the right of B → C → A going round, whichever way the triangle turns
+  const s = Math.sign(cross(sub(C, B), sub(A, B))) || 1;
+  const X = rot(C, B, -60 * s), Y = rot(A, C, -60 * s), Z = rot(B, A, -60 * s);
+  const F = meet(B, Y, C, Z);
+  g.clearRect(0, 0, W, Ht);
+  // the statement's glyphs, as the book's: the triangle, on the text's baseline; the three lines as dashed bars; F
+  set('g-abc', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
+  set('g-ax', refLine(A, X, RED, { dash: true })); set('g-by', refLine(B, Y, BLUE, { dash: true })); set('g-cz', refLine(C, Z, YEL, { dash: true }));
+  set('g-f', refDot());
+
+  // the equilateral triangles, each in the colour of the line from its far corner;
+  // the three lines dashed, and the point where they meet
+  seg(B, X, RED, PEN); seg(X, C, RED, PEN); seg(C, Y, BLUE, PEN); seg(Y, A, BLUE, PEN);
+  seg(A, Z, YEL, PEN); seg(Z, B, YEL, PEN);
+  seg(A, X, RED, PEN, DASH); seg(B, Y, BLUE, PEN, DASH); seg(C, Z, YEL, PEN, DASH);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  disc(F);
+
+  for (const k of 'ABC') { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, G); label('B', B, G); label('C', C, G);
+    label('X', X, G); label('Y', Y, G); label('Z', Z, G);
+    label('F', F, add(F, [0.2, -0.3]));
+  }
+  const big = Math.max(angleAt(A, B, C), angleAt(B, C, A), angleAt(C, A, B));
+  document.getElementById('note').textContent = big >= 120 ?
+    'An angle of the triangle is now 120° or more, which the statement leaves out.' : '';
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

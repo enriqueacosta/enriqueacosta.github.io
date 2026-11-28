@@ -1,0 +1,103 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Six Triangles of the Medians</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the equation in two rows, each area under its triangle */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; }
+  .display .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Six Triangles of the Medians</h1>
+  <p class="statement">The three medians of a triangle <span id="g-tri"></span> cut it into six triangles, all equal in area:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 230, OY = 400;           // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [1.0, 3.1], B: [0, 0], C: [4, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+// a filled polygon in the figure
+function fill(pts, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(...toS(pts[0]));
+  for (const p of pts.slice(1)) g.lineTo(...toS(p));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const { A, B, C } = P;
+  // the middle points M, N, P of BC, CA, AB, and G where the medians meet
+  const M = along(B, C, 1 / 2), N = along(C, A, 1 / 2), Pm = along(A, B, 1 / 2);
+  const G = mul(add(add(A, B), C), 1 / 3);
+  g.clearRect(0, 0, W, Ht);
+  set('g-tri', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
+
+  // as on the book's page: the two triangles on each side in one colour, AB red, BC yellow, CA blue; the lines black
+  const six = [[[A, G, Pm], RED], [[Pm, G, B], RED], [[B, G, M], YEL], [[M, G, C], YEL], [[C, G, N], BLUE], [[N, G, A], BLUE]];
+  for (const [pts, col] of six) fill(pts, col);
+  seg(A, M, BLK, PEN); seg(B, N, BLK, PEN); seg(C, Pm, BLK, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, G); label('B', B, G); label('C', C, G);
+    label('M', M, G); label('N', N, G); label('P', Pm, G); label('G', G, add(G, [0.25, 0.3]));
+  }
+
+  // the display: the six triangles, to scale, each area under it
+  const shape = (pts, col) => refFilledPoly(pts, col, { toScale: true });
+  const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+  const n = x => x.toFixed(2), cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const glyphs = six.flatMap(([pts, col], i) => i ? ['=', shape(pts, col)] : [shape(pts, col)]);
+  const nums = six.flatMap(([pts], i) => i ? ['=', n(area(pts))] : [n(area(pts))]);
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['A', 'B', 'C']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    P[drag] = toW(x, y);
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

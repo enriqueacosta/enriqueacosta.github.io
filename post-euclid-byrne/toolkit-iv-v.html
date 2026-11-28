@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Circle Through Three Points</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .steps { font-style: italic; max-width: 36em; margin: -0.6em auto 1em; text-align: left; line-height: 1.6; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Circle Through Three Points</h1>
+  <p class="credit">Euclid, Elements IV.5, c. 300 BC</p>
+  <p class="statement">Through any three points <span id="g-pts"></span> not on one line there passes exactly one
+  circle. To find its centre <span id="g-o"></span>,</p>
+  <ul class="steps">
+    <li>draw the lines <span class="g-bc"></span>, <span class="g-ca"></span>, <span class="g-ab"></span> joining the points;</li>
+    <li>find their midpoints <span class="g-mbc"></span>, <span class="g-mca"></span>, <span class="g-mab"></span>;</li>
+    <li>from <span class="g-mbc"></span>, <span class="g-mca"></span>, <span class="g-mab"></span> draw the perpendiculars <span class="g-pbc"></span>, <span class="g-pca"></span>, <span class="g-pab"></span> to <span class="g-bc"></span>, <span class="g-ca"></span>, <span class="g-ab"></span>.</li>
+  </ul>
+  <p class="statement">Then <span class="g-pbc"></span>, <span class="g-pca"></span>, <span class="g-pab"></span> meet at the centre of the circle.</p>
+  <canvas id="c" width="900" height="540"></canvas>
+  <div class="controls">
+    Drag the three points.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 380, OY = 400;            // px per unit, where B sits on the canvas
+// the three points
+const init = { A: [0.9, 2.6], B: [0, 0], C: [3.2, 0.3] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  const O = circumcenter(A, B, C), r = len(sub(A, O));
+  g.clearRect(0, 0, W, Ht);
+  set('g-pts', refDot(PAPER)); set('g-o', refDot());
+  set('g-bc', refLine(B, C, RED, { dash: true })); set('g-ca', refLine(C, A, BLUE, { dash: true })); set('g-ab', refLine(A, B, YEL, { dash: true }));
+  set('g-mbc', refDot(RED)); set('g-mca', refDot(BLUE)); set('g-mab', refDot(YEL));
+  set('g-pbc', refLine(mid(B, C), O, RED)); set('g-pca', refLine(mid(C, A), O, BLUE)); set('g-pab', refLine(mid(A, B), O, YEL));
+
+  // the circle black; the lines joining the points dashed, BC red, CA blue, AB yellow; from the middle of each, its
+  // perpendicular to the centre, solid in its colour; the centre a black dot, the points white ones, the midpoints in
+  // their lines' colours
+  ring(O, r, BLK, PEN);
+  const mids = [[B, C, RED], [C, A, BLUE], [A, B, YEL]];
+  for (const [p, q, col] of mids) seg(p, q, col, PEN, DASH);
+  for (const [p, q, col] of mids) seg(mid(p, q), O, col, PEN);
+  disc(O); disc(A, '#fff'); disc(B, '#fff'); disc(C, '#fff');
+  for (const [p, q, col] of mids) disc(mid(p, q), col);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, O); label('B', B, O); label('C', C, O); label('O', O, add(O, [0, -1]));
+  }
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

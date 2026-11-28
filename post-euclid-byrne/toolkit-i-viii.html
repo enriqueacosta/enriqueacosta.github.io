@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Sides</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* each equation in two rows, each number under its glyph */
+  .display { display: inline-grid; column-gap: 0.5em; row-gap: 0.1em;
+             align-items: center; justify-items: center; font-style: italic; margin: 0 auto 0.6em; }
+  .display .num { font-style: normal; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Three Sides</h1>
+  <p class="credit">Euclid, Elements I.8, c. 300 BC</p>
+  <!-- the statement in glyphs: the sides solid in both; the second triangle's angles outlined -->
+  <p class="statement">Two triangles with equal sides <span id="g-ab"></span>, <span id="g-ac"></span>,
+  <span id="g-bc"></span> are congruent: their corresponding angles are equal.</p>
+  <div><div class="display" id="then"></div></div>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the corners of the first triangle; drag the second by its corner, and turn it by its far end.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 90, OY = 430;             // px per unit, where B sits on the canvas
+// the first triangle's corners; the second's corner D, and R, the handle that turns it
+const init = { A: [0.95, 3.1], B: [0.65, 1.55], C: [3.2, 0.5], D: [4, 3], R: [5, 0.6] };
+let P = JSON.parse(JSON.stringify(init));
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+const area = (p, q, r) => Math.abs(cross(sub(q, p), sub(r, p))) / 2;
+
+// the second triangle, from the first's three sides alone: DE along DR as long as AB, and F where the circle
+// about D as wide as AC meets the circle about E as wide as BC, on the side the first triangle turns to
+function second() {
+  const { A, B, C, D, R } = P;
+  const u = mul(sub(R, D), 1 / len(sub(R, D))), c = len(sub(B, A)), b = len(sub(C, A)), a = len(sub(C, B));
+  const E = add(D, mul(u, c));
+  const x = (b * b - a * a + c * c) / (2 * c), h = Math.sqrt(Math.max(0, b * b - x * x));
+  const side = Math.sign(cross(sub(B, A), sub(C, A))) || 1;
+  const F = add(add(D, mul(u, x)), mul([-u[1], u[0]], side * h));
+  return { E, F };
+}
+
+function draw() {
+  const { A, B, C, D, R } = P;
+  const { E, F } = second();
+  g.clearRect(0, 0, W, Ht);
+  set('g-ab', refLine(A, B, RED)); set('g-ac', refLine(A, C, BLUE)); set('g-bc', refLine(B, C, YEL));
+
+  // each triangle: the sides red, blue and yellow, each angle in the colour its two sides leave free (A yellow,
+  // B blue, C red); the second's angles outlined, so the two are told apart
+  sector(A, B, C, YEL, 34); sector(B, A, C, BLUE, 34); sector(C, A, B, RED, 34);
+  seg(A, B, RED, PEN); seg(A, C, BLUE, PEN); seg(B, C, YEL, PEN);
+  sector(D, E, F, YEL, 34, true); sector(E, D, F, BLUE, 34, true); sector(F, D, E, RED, 34, true);
+  seg(D, E, RED, PEN); seg(D, F, BLUE, PEN); seg(E, F, YEL, PEN);
+  seg(D, R, BLK, THIN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G1 = mul(add(add(A, B), C), 1 / 3), G2 = mul(add(add(D, E), F), 1 / 3);
+    label('A', A, G1); label('B', B, G1); label('C', C, G1);
+    label('D', D, G2); label('E', E, G2); label('F', F, G2);
+  }
+
+  // the display: sides as bars to scale, angles as wedges at their true size, triangles as their outlines
+  const bar = (p, q, col, dash) => refLine(p, q, col, { dash, toScale: true });
+  const n = x => x.toFixed(2), deg = x => x.toFixed(1) + '°';
+  const cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const grid = (id, glyphs, nums) => { const el = document.getElementById(id);
+    el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+    el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join(''); };
+  const a = angleAt(A, B, C);
+  // the three pairs of corresponding angles, as wedges at their true size
+  const wedge = (v, p, q, col, outline) => refAngle(v, p, q, col, { flat: true, outline });
+  const glyphs = [wedge(A, B, C, YEL), '=', wedge(D, E, F, YEL, true), ',', wedge(B, A, C, BLUE), '=',
+    wedge(E, D, F, BLUE, true), ',', wedge(C, A, B, RED), '=', wedge(F, D, E, RED, true)];
+  const el = document.getElementById('then');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('');
+}
+
+// dragging: the first triangle's corners move alone; D carries the second triangle, R with it; R turns it
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'D') { P.R = add(P.R, sub(w, P.D)); P.D = w; } else P[drag] = w;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

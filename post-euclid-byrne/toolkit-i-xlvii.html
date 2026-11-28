@@ -1,0 +1,114 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pythagoras' Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .display { display: inline-grid; column-gap: 0.5em; align-items: center; justify-items: center;
+             font-style: italic; margin: 0 auto 0.8em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Pythagoras' Theorem</h1>
+  <p class="credit">Euclid, Elements I.47, c. 300 BC</p>
+  <p class="statement">In a right-angled triangle (where <span id="right"></span> = 90°), the square on the side
+  opposite the right angle is the two squares on the other sides together:</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="620"></canvas>
+  <div class="controls">
+    Drag the corner at the right angle along its half circle, or C to change the long side.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 70, OX = 330, OY = 360;            // px per unit, where B sits on the canvas
+// the long side from B to C; A, the right angle, on the half circle on BC (prop. III.31), held as the angle at B
+const B = [0, 0];
+const init = { C: [4], A: [53.13] };
+let P = JSON.parse(JSON.stringify(init));
+const corners = () => { const c = P.C[0], t = P.A[0] * Math.PI / 180, ab = c * Math.cos(t);
+  return { A: [ab * Math.cos(t), ab * Math.sin(t)], B, C: [c, 0] }; };
+handleAt = k => corners()[k];
+
+function poly(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+// the square on the side x → y, outwards from a triangle whose corners run counter-clockwise
+const square = (x, y) => { const d = sub(y, x), n = [d[1], -d[0]]; return [x, y, add(y, n), add(x, n)]; };
+
+function draw() {
+  const { A, B, C } = corners();
+  const onBC = square(B, C), onCA = square(C, A), onAB = square(A, B);
+  g.clearRect(0, 0, W, Ht);
+
+  // the square on the long side yellow, the others red and blue; the triangle black, its right angle black
+  poly(onBC, YEL); poly(onAB, RED); poly(onCA, BLUE);
+  sector(A, B, C, BLK, 22);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(handleAt(k)); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, O); label('B', B, O); label('C', C, O);
+  }
+
+  // the display: the three squares, to scale
+  const shape = (pts, col) => refFilledPoly(pts, col, { toScale: true });
+  const glyphs = [shape(onBC, YEL), '=', shape(onAB, RED), '+', shape(onCA, BLUE)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => `<span>${x}</span>`).join('');
+
+  // the right angle at A, as it lies in the figure
+  const ang = x => Math.atan2(x[1] - A[1], x[0] - A[0]);
+  let a1 = ang(B), d = ang(C) - a1;
+  while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  const rr = 15, pts = [[0, 0]];
+  for (let i = 0; i <= 24; i++) { const t = a1 + d * i / 24; pts.push([rr * Math.cos(t), -rr * Math.sin(t)]); }
+  const xs = pts.map(x => x[0]), ys = pts.map(x => x[1]), x0 = Math.min(...xs) - 2, y0 = Math.min(...ys) - 2;
+  const w = Math.max(...xs) - x0 + 2, h = Math.max(...ys) - y0 + 2;
+  const path = 'M 0 0 ' + pts.slice(1).map(([x, y]) => `L ${x.toFixed(2)} ${y.toFixed(2)}`).join(' ') + ' Z';
+  set('right', `<svg width="${w}" height="${h}" viewBox="${x0} ${y0} ${w} ${h}"><path d="${path}" fill="${BLK}"/></svg>`);
+}
+
+// dragging: A round the half circle on BC, kept off its ends; C along the line
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const w = toW(x, y);
+    if (drag === 'A') { const t = Math.atan2(w[1], w[0]) * 180 / Math.PI; P.A = [Math.min(80, Math.max(10, t))]; }
+    else P.C = [Math.max(1.5, w[0])];
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

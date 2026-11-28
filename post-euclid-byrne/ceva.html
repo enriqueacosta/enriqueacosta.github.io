@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ceva's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .statement p { margin: 0 0 0.3em; }
+  /* the display: each ratio a fraction, its number under it */
+  .display { display: inline-grid; column-gap: 0.6em; row-gap: 0.35em; align-items: center; justify-items: center;
+             margin: 0 auto 0.8em; min-height: 5em; }
+  .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Ceva's Theorem (1678)</h1>
+  <p class="credit">Giovanni Ceva, 1678 · proved before him by Yusuf al-Mu'taman, king of Saragossa, 11th century</p>
+  <div class="statement">
+    <p>Three lines from the corners of a triangle meet in one point, cutting it into three triangles. The key to the proof: each side is cut in the ratio of the two triangles on either side of the line that cuts it.</p>
+  </div>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="controls">
+    Click a side to see its two triangles. Drag the corners, or the point inside.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 130, OX = 190, OY = 430;           // px per unit, where B sits on the canvas
+// the corners, and the point, as on the book's page
+const init = { A: [0.7, 2.75], B: [0, 0], C: [4, 0], X: [1.35, 0.65] };
+let P = JSON.parse(JSON.stringify(init));
+// the side shown: BC, CA or AB
+let side = 'BC';
+
+
+function poly(pts, col, alpha) {
+  g.globalAlpha = alpha; g.fillStyle = col; g.beginPath();
+  pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill(); g.globalAlpha = 1;
+}
+
+// for each side: its two pieces (the first solid, the second dashed), its colour, and the two triangles at the
+// point whose ratio it is, the upper one first
+function sides() {
+  const { A, B, C, X } = P, D = meet(A, X, B, C), E = meet(B, X, C, A), F = meet(C, X, A, B);
+  const red = [X, A, B], blue = [X, C, A], yellow = [X, B, C];
+  return {
+    BC: { pieces: [[B, D], [D, C]], col: RED, top: [red, RED], bottom: [blue, BLUE] },
+    CA: { pieces: [[C, E], [E, A]], col: YEL, top: [yellow, YEL], bottom: [red, RED] },
+    AB: { pieces: [[A, F], [F, B]], col: BLUE, top: [blue, BLUE], bottom: [yellow, YEL] },
+    D, E, F, red, blue, yellow,
+  };
+}
+
+function draw() {
+  const { A, B, C, X } = P, all = sides(), { D, E, F } = all, now = all[side];
+  g.clearRect(0, 0, W, Ht);
+
+  // the side's two triangles in their colours, the third faint; the three lines black; each side one colour,
+  // its second piece dashed
+  for (const [t, col] of [[all.red, RED], [all.blue, BLUE], [all.yellow, YEL]]) {
+    const shown = t === now.top[0] || t === now.bottom[0];
+    poly(t, col, shown ? 1 : 0.15);
+  }
+  seg(A, D, BLK, PEN); seg(B, E, BLK, PEN); seg(C, F, BLK, PEN);
+  for (const k of ['BC', 'CA', 'AB']) {
+    const [[p, q], [r, t]] = all[k].pieces;
+    seg(p, q, all[k].col, PEN); seg(r, t, all[k].col, PEN, DASH);
+  }
+
+  for (const k of Object.keys(P)) { const s = toS(P[k]); g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const G = mul(add(add(A, B), C), 1 / 3);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F]]) label(t, p, G);
+    label('P', X, D);
+  }
+
+  // the display: the two triangles over each other, equal to the two pieces over each other, both to scale,
+  // their numbers under them
+  const shape = (pts, col) => refFilledPoly(pts, col, { toScale: true });
+  const area = pts => Math.abs(pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+  const [[p, q], [r, t]] = now.pieces, n = x => x.toFixed(2);
+  const glyphs = [frac(shape(...now.top), shape(...now.bottom)), '=',
+    frac(refLine(p, q, now.col, { toScale: true }), refLine(r, t, now.col, { dash: true, toScale: true }))];
+  const nums = [n(area(now.top[0]) / area(now.bottom[0])), '=', n(len(sub(q, p)) / len(sub(t, r)))];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => displayCell(x)).join('') + nums.map(x => `<span class="num">${x}</span>`).join('');
+}
+
+// how far the pointer is from the segment p–q, in canvas pixels
+const away = (x, y, p, q) => { const a = toS(p), b = toS(q), d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub([x, y], a), d) / dot(d, d)));
+  return len(sub([x, y], add(a, mul(d, t)))); };
+const sideAt = (x, y) => { const { A, B, C } = P;
+  return [['BC', B, C], ['CA', C, A], ['AB', A, B]].find(([, p, q]) => away(x, y, p, q) < 12)?.[0]; };
+
+// dragging the corners and the point, kept inside the triangle; a click on a side shows it
+const within = () => { const { A, B, C, X } = P, s = (p, q) => Math.sign(cross(sub(q, p), sub(X, p)));
+  return s(A, B) === s(B, C) && s(B, C) === s(C, A); };
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); return; }
+  const k = sideAt(x, y); if (k) { side = k; draw(); }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    const old = P[drag]; P[drag] = toW(x, y);
+    if (!within()) P[drag] = old;
+    draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : sideAt(x, y) ? 'pointer' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); side = 'BC'; draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

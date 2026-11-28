@@ -1,0 +1,104 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four Corners on a Circle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the display: the two opposite angles, each drawn as it lies, their numbers under them, as ceva.html sets its ratios */
+  .display { display: inline-grid; grid-template-columns: repeat(5, auto); column-gap: 0.6em; row-gap: 0.35em;
+             align-items: center; justify-items: center; margin: 0 auto 0.8em; }
+  .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Four Corners on a Circle</h1>
+  <p class="credit">the converse of Euclid, Elements III.22; not in Euclid's text</p>
+  <p class="statement">The circle through three corners of a quadrilateral passes through the fourth when the angles at the fourth and at the corner opposite make two right angles.</p>
+  <div><div class="display" id="display"></div></div>
+  <canvas id="c" width="900" height="480"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the fourth corner until its angle and the one opposite make two right angles; or drag the other three.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 110, OX = 450, OY = 250;           // px per unit, where the circle's centre starts on the canvas
+// the corners as on the book's page: P, X and Q on a circle of radius 1.6 about the origin, Y inside it
+const on = deg => [1.6 * Math.cos(deg * Math.PI / 180), 1.6 * Math.sin(deg * Math.PI / 180)];
+const init = { P: on(205), X: on(100), Q: on(335), Y: [0.1, -1.15] };
+let P = JSON.parse(JSON.stringify(init));
+
+
+function draw() {
+  const { P: p, X, Q, Y } = P;
+  const O = circumcenter(p, X, Q), r = len(sub(p, O));
+  g.clearRect(0, 0, W, Ht);
+
+  // the circle through the three corners; the quadrilateral black; the two opposite angles, X yellow, Y red.  Plainer
+  // than the book's page, and kept so on purpose: the book colours the sides and draws the proof's construction (Y
+  // off the circle, QY carried on to Y′), and its sentence names the corners by glyphs; here the fourth corner is
+  // dragged, and the sentence names the corners in words
+  sector(X, p, Q, YEL, 30); sector(Y, Q, p, RED, 30);
+  ring(O, r, BLK, PEN);
+  seg(p, X, BLK, PEN); seg(X, Q, BLK, PEN); seg(Q, Y, BLK, PEN); seg(Y, p, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(add(p, X), Q), Y), 1 / 4);
+    label('P', p, c); label('X', X, c); label('Q', Q, c); label('Y', Y, c);
+  }
+
+  const a = angleAt(X, p, Q), b = angleAt(Y, Q, p), n = x => x.toFixed(1) + '°';
+  const glyphs = [refAngle(X, p, Q, YEL), '+', refAngle(Y, Q, p, RED), '=', n(a + b)];
+  const nums = [n(a), '+', n(b), '', ''];
+  document.getElementById('display').innerHTML =
+    glyphs.map(x => `<span>${x}</span>`).join('') + nums.map(x => `<span class="num">${x}</span>`).join('');
+  document.getElementById('note').textContent =
+    Math.abs(len(sub(Y, O)) - r) < 1e-9 ? 'Two right angles: the fourth corner is on the circle.' : '';
+}
+
+// dragging; the fourth corner settles on the circle when it comes within a few pixels of it, where its angle and
+// the one opposite make two right angles
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of ['Y', 'P', 'X', 'Q']) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    let w = toW(x, y);
+    if (drag === 'Y') {
+      const O = circumcenter(P.P, P.X, P.Q), r = len(sub(P.P, O)), d = sub(w, O);
+      if (Math.abs(len(d) - r) * S * fit < 6) w = add(O, mul(d, r / len(d)));
+    }
+    P[drag] = w; draw(); return;
+  }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

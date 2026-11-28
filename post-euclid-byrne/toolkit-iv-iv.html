@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Circle Inside a Triangle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; font-style: italic; font-size: 0.9em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  .steps { font-style: italic; max-width: 36em; margin: -0.6em auto 1em; text-align: left; line-height: 1.6; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Circle Inside a Triangle</h1>
+  <p class="credit">Euclid, Elements IV.4, c. 300 BC</p>
+  <p class="statement">Every triangle has exactly one circle inside it touching its three sides. To find its centre
+  <span class="g-i"></span>, draw the lines <span id="g-ai"></span>, <span id="g-bi"></span>,
+  <span id="g-ci"></span> that cut its angles <span id="g-a"></span>, <span id="g-b"></span>,
+  <span id="g-c"></span> in half. These lines meet at <span class="g-i"></span>.</p>
+  <p class="statement">To find its radius, draw the perpendiculars <span id="g-radius"></span> from
+  <span class="g-i"></span> to the sides. Each of them is a radius of the circle, and they end precisely where the circle
+  touches the sides of the triangle <span id="g-touch"></span>.</p>
+  <p class="statement">This centre is not, in general, the same as the centre of the circle through the corners: the two agree only
+  when the triangle is equilateral.</p>
+  <canvas id="c" width="900" height="520"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 100, OX = 260, OY = 440;           // px per unit, where B sits on the canvas
+// the triangle's corners
+const init = { A: [0.65, 2.75], B: [0, 0], C: [4.05, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // I, where the bisectors meet: the corners weighted by the opposite sides; r its distance to a side
+  const a = len(sub(C, B)), b = len(sub(A, C)), c = len(sub(B, A));
+  const I = mul(add(add(mul(A, a), mul(B, b)), mul(C, c)), 1 / (a + b + c));
+  const r = len(sub(foot(I, B, C), I));
+  g.clearRect(0, 0, W, Ht);
+  set('g-i', refDot()); set('g-ai', refLine(A, I, RED)); set('g-bi', refLine(B, I, BLUE)); set('g-ci', refLine(C, I, YEL));
+  const flat = { flat: true };
+  set('g-a', refAngle(A, B, C, YEL, flat)); set('g-b', refAngle(B, C, A, RED, flat)); set('g-c', refAngle(C, A, B, BLUE, flat));
+  set('g-radius', refLine(I, foot(I, B, C), BLK, { dash: true, thin: true })); set('g-touch', refDot(PAPER));
+
+  // each angle's two halves in one colour, the line that cuts it in another, crosswise: at A yellow halves and the
+  // red line, at B red halves and the blue line, at C blue halves and the yellow line; the circle and the sides black,
+  // the centre a black dot
+  for (const [v, p, q, hcol] of [[A, B, C, YEL], [B, C, A, RED], [C, A, B, BLUE]]) {
+    sector(v, p, I, hcol, 34); sector(v, I, q, hcol, 34);
+  }
+  ring(I, r, BLK, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+  seg(A, I, RED, PEN); seg(B, I, BLUE, PEN); seg(C, I, YEL, PEN);
+  // where the circle touches the sides, the feet of the perpendiculars from the centre: the radii to them dashed
+  // black, the points white dots
+  const touch = [foot(I, B, C), foot(I, C, A), foot(I, A, B)];
+  for (const T of touch) seg(I, T, BLK, THIN, DASH);
+  disc(I); for (const T of touch) disc(T, '#fff');
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    label('A', A, I); label('B', B, I); label('C', C, I); label('I', I, add(I, [0, -1]));
+  }
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

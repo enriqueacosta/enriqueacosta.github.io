@@ -1,0 +1,127 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitot's Theorem, Conversely</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* the statement's glyphs, drawn from the figure as it lies */
+  /* the display: each bar in a cell of one width, the sign in its own, so the row holds still as the corners move */
+  .display { display: grid; column-gap: 0.5em; align-items: center; justify-content: center; font-style: normal;
+             margin: 0 auto 0.8em; min-height: 1.6em; }
+  .display .sign { font-size: 1.2em; min-width: 1em; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Pitot's Theorem, Conversely (1846)</h1>
+  <p class="credit">Jakob Steiner, 1846</p>
+  <p class="statement">If the opposite sides of a convex quadrilateral <span class="glyph" id="g-quad"></span> add up equally, a circle <span class="glyph" id="g-circle"></span> touches all four of its sides.</p>
+  <div class="display" id="display"></div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div class="controls">
+    Drag the corners: where the opposite sides add up equally, the circle appears.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+labelGap = 18;
+const S = 110, OX = 450, OY = 280;           // px per unit, where the circle's centre first sits
+// the corners, counter-clockwise, first as the main page's: the tangents to a circle about the origin, of radius 1,
+// at 200°, 275°, 15° and 130° meeting in turn
+const corner = (p, q) => { const m = mid(p, q), d = len(m); return mul(m, 1 / (d * d)); };
+const on = a => [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)];
+const init = { A: corner(on(130), on(200)), B: corner(on(200), on(275)), C: corner(on(275), on(15)), D: corner(on(15), on(130)) };
+let P = JSON.parse(JSON.stringify(init));
+const keys = ['A', 'B', 'C', 'D'];
+const dist = (p, q) => len(sub(q, p));
+// how far the opposite sides are from adding up equally: AB + CD less BC + DA
+const excess = Q => dist(Q.A, Q.B) + dist(Q.C, Q.D) - dist(Q.B, Q.C) - dist(Q.D, Q.A);
+const SNAP = 0.06;                           // within this, the corner is pulled onto the sums' being equal
+const convex = Q => { const v = keys.map(k => Q[k]);
+  return v.every((p, i) => cross(sub(v[(i + 1) % 4], p), sub(v[(i + 2) % 4], v[(i + 1) % 4])) > 0.01); };
+
+// the statement's glyphs, as the book's: the quadrilateral by its sides in their colours, as it lies, and the
+// circle a thin ring
+set('g-circle', refCircle(BLK, { thin: true }));
+
+function draw() {
+  const { A, B, C, D } = P, equal = Math.abs(excess(P)) < 1e-6;
+  g.clearRect(0, 0, W, Ht);
+  set('g-quad', refLines([[A, B, RED], [B, C, BLUE], [C, D, YEL], [D, A, BLK]], { scale: 1.2 }));
+
+  // where the sums are equal, the circle: its centre where the lines halving the angles at A and B meet, its radius
+  // the distance to AB; thin, as the statement figure's, and the points where it touches the sides white dots
+  let touching = [];
+  if (equal) {
+    const unit = (p, q) => mul(sub(q, p), 1 / dist(p, q));
+    const I = meet(A, add(A, add(unit(A, B), unit(A, D))), B, add(B, add(unit(B, A), unit(B, C))));
+    ring(I, Math.abs(cross(sub(B, A), sub(I, A))) / dist(A, B), BLK, THIN);
+    touching = [foot(I, A, B), foot(I, B, C), foot(I, C, D), foot(I, D, A)];
+  }
+  // one colour to a side, AB red, BC blue, CD yellow, DA black
+  seg(A, B, RED, PEN); seg(B, C, BLUE, PEN); seg(C, D, YEL, PEN); seg(D, A, BLK, PEN);
+  touching.forEach(p => disc(p, '#fff'));
+
+  for (const k of keys) { const t = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(t[0], t[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), add(C, D)), 1 / 4);
+    for (const k of keys) label(k, P[k], c);
+  }
+
+  // the display: each side a bar, to scale; = where the sums are equal, ≠ where not
+  const bar = (p, q, col) => refLine(p, q, col, { toScale: true });
+  const parts = [bar(A, B, RED), '+', bar(C, D, YEL), `<span class="sign">${equal ? '=' : '≠'}</span>`, bar(B, C, BLUE), '+', bar(D, A, BLK)];
+  const el = document.getElementById('display');
+  el.style.gridTemplateColumns = `repeat(${parts.length}, auto)`;
+  el.innerHTML = parts.map(x => `<span>${x}</span>`).join('');
+}
+
+// dragging a corner, the quadrilateral kept convex; near the sums' being equal, the corner is pulled onto it, along
+// the way the difference changes fastest (a few steps of Newton's method on the difference, in that corner alone)
+let drag = null;
+function pull(Q, k) {
+  for (let i = 0; i < 8; i++) {
+    const e = excess(Q), h = 1e-6, p = Q[k];
+    const gx = (excess({ ...Q, [k]: [p[0] + h, p[1]] }) - e) / h, gy = (excess({ ...Q, [k]: [p[0], p[1] + h] }) - e) / h;
+    const n2 = gx * gx + gy * gy; if (n2 < 1e-12) break;
+    Q[k] = [p[0] - e * gx / n2, p[1] - e * gy / n2];
+  }
+  return Q;
+}
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of keys) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) {
+    let Q = { ...P, [drag]: toW(x, y) };
+    if (Math.abs(excess(Q)) < SNAP) Q = pull(Q, drag);
+    if (convex(Q)) P = Q;
+    draw(); return;
+  }
+  cv.style.cursor = keys.some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>
