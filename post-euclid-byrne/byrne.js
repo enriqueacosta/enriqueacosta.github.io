@@ -11,7 +11,8 @@ const RED = 'rgb(217,77,26)', BLUE = 'rgb(38,89,153)', YEL = 'rgb(242,179,26)', 
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 // draw at the screen's own resolution (2× on a Retina display), shown at the CSS size
 // The canvas is as wide as the page allows, up to its natural size; the figure scales
-// to fit it, while the pens, dots and letters keep their sizes on the screen.
+// to fit it, an angle's sector with it, while the pens, dots and letters keep their
+// sizes on the screen.
 const W0 = cv.width, H0 = cv.height, dpr = window.devicePixelRatio || 1;
 let W = W0, Ht = H0, fit = 1;
 function resize() {
@@ -294,8 +295,11 @@ function disc(p, fill) {
   if (fill) { g.strokeStyle = BLK; g.lineWidth = 1.5; }
   g.beginPath(); g.arc(s[0], s[1], 6, 0, 2 * Math.PI); g.fill(); if (fill) g.stroke();
 }
-// the angle at v between v→p and v→q, the short way, r px across: filled, or outlined (an unshaded angle)
+// the angle at v between v→p and v→q, the short way, r px across on the canvas at its natural size, and smaller
+// with the figure on a narrower one, so it keeps its size against the lines about it: filled, or outlined (an
+// unshaded angle)
 function sector(v, p, q, col, r, outline) {
+  r *= fit;
   const a = toS(v);
   const ang = x => { const s = toS(x); return Math.atan2(s[1] - a[1], s[0] - a[0]); };
   let a1 = ang(p), d = ang(q) - a1;
