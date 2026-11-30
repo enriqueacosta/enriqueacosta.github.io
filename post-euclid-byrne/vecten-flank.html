@@ -1,0 +1,98 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medians and Heights Change Places</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Medians and Heights Change Places</h1>
+  <p class="credit">William Godward, 1837</p>
+  <p class="statement">On two sides of a triangle <span id="g-abc"></span> draw squares outwards. Their corners next to
+  <span id="g-c"></span> make the flank triangle <span id="g-cfg"></span>.</p>
+  <p class="statement">From that corner draw the median <span id="g-cn"></span> of the one, and the height
+  <span id="g-cy"></span> of the other. They are one straight line.</p>
+  <canvas id="c" width="900" height="420" data-figure-width="580"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 45, OX = 360, OY = 367;            // px per unit, where A sits on the canvas
+// the corners, as on the book's page
+const init = { A: [0, 0], B: [4, 0], C: [3.1, 3.5] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // the squares on CA and CB, outwards, whichever way round the corners go; F and G their corners next to C, D and
+  // E the far ones; N the middle of AB; Y the foot of the height from C on FG; B' where a quarter turn about C
+  // takes G, as it takes F to A: BC extended beyond C by its length
+  const s = Math.sign(cross(sub(B, A), sub(C, A))) || 1;
+  const D = rot(C, A, 90 * s), F = rot(A, C, -90 * s), E = rot(C, B, -90 * s), G = rot(B, C, 90 * s);
+  const N = mid(A, B), Y = foot(C, F, G), B2 = add(C, sub(C, B));
+  g.clearRect(0, 0, W0 * 2, H0 * 2);
+
+  // as on the book's page: each side of the triangle and its square one colour, the squares' far sides thin, the
+  // third side black, the median thin, the height yellow dashed, and dashed the triangle the quarter turn makes
+  for (const [p, q, col, w] of [[A, B, YEL], [B, C, BLUE], [C, A, RED], [C, F, RED], [F, D, RED, THIN],
+                                [D, A, RED, THIN], [C, G, BLUE], [G, E, BLUE, THIN], [E, B, BLUE, THIN],
+                                [F, G, BLK], [C, N, BLK, THIN]]) seg(p, q, col, w || PEN);
+  seg(C, Y, YEL, PEN, DASH); seg(C, B2, BLUE, PEN, DASH); seg(B2, A, BLK, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F], ['G', G], ['N', N], ['Y', Y],
+                          ["B'", B2]])
+      label(t, p, O);
+  }
+
+  // the glyphs; the triangles a little larger, each in its own fixed box, so none changes size as the corners move
+  const square = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return [...pts, [Math.min(...xs) + m, Math.min(...ys) + m]]; };
+  set('g-abc', refLines([[A, B, YEL], [B, C, BLUE], [C, A, RED]], { box: square([A, B, C]), scale: 1.3 }));
+  set('g-c', refPoint(C, [[A, RED], [B, BLUE]]));
+  set('g-cfg', refLines([[C, F, RED], [F, G, BLK], [G, C, BLUE]], { box: square([C, F, G]), scale: 1.3 }));
+  set('g-cn', refLine(C, N, BLK, { thin: true }));
+  set('g-cy', refLine(C, Y, YEL, { dash: true }));
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

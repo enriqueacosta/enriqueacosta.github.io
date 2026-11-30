@@ -1,0 +1,151 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Parallelograms, Shown</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.6em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  /* a sentence running on into the display under it */
+  .statement.into { margin-bottom: 0; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  /* the areas, each under its shape */
+  .areas { display: inline-grid; column-gap: 0.5em; row-gap: 0.2em; align-items: center; justify-items: center;
+           margin: 0 auto 0.8em; }
+  .areas .num { font-size: 0.95em; font-variant-numeric: tabular-nums; }
+  .display { display: flex; gap: 0.5em; align-items: center; justify-content: center; margin: 0 auto 0.8em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Three Parallelograms</h1>
+  <p class="statement">On the three sides of a triangle <span id="g-abc-sides"></span> draw squares outwards. At each
+  corner, make a parallelogram on the sides of the two squares there. The three are equal in area, each twice the
+  triangle:</p>
+  <div><div class="areas" id="areas"></div></div>
+  <p class="statement into">Moreover, the diagonals <span class="g-cjc"></span>, <span class="g-aja"></span>, <span class="g-bjb"></span>
+  split each parallelogram into two copies of <span id="g-abc-outline"></span>,</p>
+  <div class="display"><span id="g-pc"></span><span>,</span><span id="g-pa"></span><span>,</span><span id="g-pb"></span></div>
+  <p class="statement">with</p>
+  <div class="display"><span class="g-cjc"></span><span>=</span><span class="g-ab"></span><span>,</span>
+    <span class="g-aja"></span><span>=</span><span class="g-bc"></span><span>,</span>
+    <span class="g-bjb"></span><span>=</span><span class="g-ca"></span><span>.</span></div>
+  <canvas id="c" width="900" height="460" data-figure-width="440"></canvas>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+// The book's figure without its angles, which are the proof's.
+const S = 40, OX = 370, OY = 271;            // px per unit, where A sits on the canvas
+// the corners, as on the book's page
+const init = { A: [0, 0], B: [4, 0], C: [1.1, 2.41] };
+let P = JSON.parse(JSON.stringify(init));
+
+function fill(pts, col) {
+  g.fillStyle = col; g.beginPath(); pts.map(toS).forEach((s, i) => i ? g.lineTo(...s) : g.moveTo(...s));
+  g.closePath(); g.fill();
+}
+
+function draw() {
+  const { A, B, C } = P;
+  // the squares outwards, whichever way round the corners go: on AB with W and X, on BC with E and G, on CA with
+  // F and D; and the fourth corner of the parallelogram at each corner, on the sides of the two squares there
+  const s = Math.sign(cross(sub(B, A), sub(C, A))) || 1;
+  const W = rot(B, A, -90 * s), X = rot(A, B, 90 * s), E = rot(C, B, -90 * s);
+  const G = rot(B, C, 90 * s), F = rot(A, C, -90 * s), D = rot(C, A, 90 * s);
+  const Jc = add(F, sub(G, C)), Ja = add(D, sub(W, A)), Jb = add(X, sub(E, B));
+  g.clearRect(0, 0, W0 * 2, H0 * 2);
+
+  // as on the book's page: the triangle black, each parallelogram in the colour of its diagonal, the diagonal
+  // dashed in the colour of the side it equals, each side of the parallelogram in the colour of the side of the
+  // triangle it is equal and parallel to, the squares' outer sides thin
+  fill([A, B, C], BLK);
+  fill([C, F, Jc, G], YEL); fill([A, D, Ja, W], RED); fill([B, X, Jb, E], BLUE);
+  for (const [p, q, col, w] of [[A, B, YEL], [B, C, RED], [C, A, BLUE],
+                                [A, W, YEL], [W, X, YEL, THIN], [X, B, YEL],
+                                [B, E, RED], [E, G, RED, THIN], [G, C, RED],
+                                [C, F, BLUE], [F, D, BLUE, THIN], [D, A, BLUE],
+                                [F, Jc, RED], [G, Jc, BLUE], [D, Ja, YEL], [W, Ja, BLUE], [X, Jb, RED], [E, Jb, YEL]])
+    seg(p, q, col, w || PEN);
+  seg(C, Jc, YEL, PEN, DASH); seg(A, Ja, RED, PEN, DASH); seg(B, Jb, BLUE, PEN, DASH);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const O = mul(add(add(A, B), C), 1 / 3);
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E], ['F', F], ['G', G], ['W', W], ['X', X],
+                          ['Jc', Jc], ['Ja', Ja], ['Jb', Jb]])
+      label(t, p, O);
+  }
+
+  // the glyphs: the shapes of one display to scale with each other, the largest filling a square box 1.5 bars
+  // across, the others at their true size against it, so a row compares truly and never changes size as the
+  // corners move (drawn to scale against the figure they grew and shrank; each fitted alone they could not be
+  // compared)
+  const spanOf = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); };
+  const together = (pts, m, size = 1.5) => ({ scale: size * spanOf(pts) / m,
+    box: [...pts, [Math.min(...pts.map(p => p[0])) + m, Math.min(...pts.map(p => p[1])) + m]] });
+  const ends = lines => lines.flatMap(([p, q]) => [p, q]);
+  const sides = [[A, B, YEL], [B, C, RED], [C, A, BLUE]];
+  // each parallelogram over its dashed diagonal, and the triangle they are two copies of, on one scale
+  const pc = [[C, Jc, YEL, true], [C, F, BLUE], [F, Jc, RED], [Jc, G, BLUE], [G, C, RED]];
+  const pa = [[A, Ja, RED, true], [A, D, BLUE], [D, Ja, YEL], [Ja, W, BLUE], [W, A, YEL]];
+  const pb = [[B, Jb, BLUE, true], [B, X, YEL], [X, Jb, RED], [Jb, E, YEL], [E, B, RED]];
+  const m = Math.max(...[pc, pa, pb].map(l => spanOf(ends(l))));
+  // in the lines of text, glyphs of the usual size, each in its own fixed box: larger, their boxes opened the lines
+  set('g-abc-sides', refFilledPoly([A, B, C], BLK, { lines: sides, box: together([A, B, C], spanOf([A, B, C])).box }));
+  set('g-abc-outline', refLines(sides, { box: together([A, B, C], spanOf([A, B, C])).box }));
+  set('g-pc', refLines(pc, together(ends(pc), m, 1.8)));
+  set('g-pa', refLines(pa, together(ends(pa), m, 1.8)));
+  set('g-pb', refLines(pb, together(ends(pb), m, 1.8)));
+  set('g-cjc', refLine(C, Jc, YEL, { dash: true }));
+  set('g-aja', refLine(A, Ja, RED, { dash: true }));
+  set('g-bjb', refLine(B, Jb, BLUE, { dash: true }));
+  set('g-ab', refLine(A, B, YEL)); set('g-bc', refLine(B, C, RED)); set('g-ca', refLine(C, A, BLUE));
+
+  // the areas: the three parallelograms and the triangle, each area under it
+  const area = pts => Math.abs(pts.reduce((t, p, i) => t + cross(p, pts[(i + 1) % pts.length]), 0)) / 2;
+  const n = x => x.toFixed(2), cell = (x, c) => `<span${c ? ` class="${c}"` : ''}>${x}</span>`;
+  const shapes = [[[C, F, Jc, G], YEL], [[A, D, Ja, W], RED], [[B, X, Jb, E], BLUE]];
+  const shape = (pts, col) => refFilledPoly(pts, col, together(pts, m));
+  const glyphs = [...shapes.flatMap(([pts, col], i) => i ? ['=', shape(pts, col)] : [shape(pts, col)]),
+                  '=', 'twice', shape([A, B, C], BLK)];
+  const nums = [...shapes.flatMap(([pts], i) => i ? ['=', n(area(pts))] : [n(area(pts))]),
+                '=', 'twice', n(area([A, B, C]))];
+  const el = document.getElementById('areas');
+  el.style.gridTemplateColumns = `repeat(${glyphs.length}, auto)`;
+  el.innerHTML = glyphs.map(x => cell(x)).join('') + nums.map(x => cell(x, 'num')).join('');
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>
