@@ -54,10 +54,12 @@ function draw() {
   set('g-f', refDot());
 
   // the equilateral triangles, each in the colour of the line from its far corner;
-  // the three lines dashed, and the point where they meet
+  // the three lines dashed, each on to the point where they meet when that lies past its corner
+  // (an angle of 120° or more), and the point
   seg(B, X, RED, PEN); seg(X, C, RED, PEN); seg(C, Y, BLUE, PEN); seg(Y, A, BLUE, PEN);
   seg(A, Z, YEL, PEN); seg(Z, B, YEL, PEN);
-  seg(A, X, RED, PEN, DASH); seg(B, Y, BLUE, PEN, DASH); seg(C, Z, YEL, PEN, DASH);
+  const end = (p, q) => len(sub(F, q)) > len(sub(p, q)) ? F : p;
+  seg(end(A, X), X, RED, PEN, DASH); seg(end(B, Y), Y, BLUE, PEN, DASH); seg(end(C, Z), Z, YEL, PEN, DASH);
   seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
   disc(F);
 

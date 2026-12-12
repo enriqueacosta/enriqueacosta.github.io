@@ -50,9 +50,12 @@ const S = 110, OX = 230, OY = 480;           // px per unit, where B sits on the
 const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] };
 let P = JSON.parse(JSON.stringify(init));
 
-// the furthest of some points from p along a line through it, so a height reaches both
-// its foot and H, wherever they fall
-const furthest = (p, pts) => pts.reduce((a, b) => Math.hypot(...sub(b, p)) > Math.hypot(...sub(a, p)) ? b : a);
+// the two outermost of some points on one line, so a height reaches its corner, its foot and H, wherever they fall
+function outermost(pts) {
+  const d = sub(pts[1], pts[0]), t = q => dot(sub(q, pts[0]), d);
+  const s = [...pts].sort((a, b) => t(a) - t(b));
+  return [s[0], s[s.length - 1]];
+}
 // where a foot falls beyond its side, the side produced to it, thin
 function produced(a, b, f) {
   const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
@@ -73,8 +76,8 @@ function draw() {
   g.beginPath(); g.arc(n[0], n[1], Math.hypot(...sub(D, N)) * S * fit, 0, 2 * Math.PI); g.stroke();
   seg(A, D, BLUE, THIN); seg(B, E, BLUE, THIN); seg(C, F, BLUE, THIN);
   produced(B, C, K); produced(C, A, L); produced(A, B, M);
-  seg(A, furthest(A, [K, H]), RED, THIN); seg(B, furthest(B, [L, H]), RED, THIN);
-  seg(C, furthest(C, [M, H]), RED, THIN);
+  seg(...outermost([A, K, H]), RED, THIN); seg(...outermost([B, L, H]), RED, THIN);
+  seg(...outermost([C, M, H]), RED, THIN);
   seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
 
   // the nine points

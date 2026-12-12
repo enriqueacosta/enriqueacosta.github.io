@@ -18,10 +18,12 @@
 </style></head>
 <body>
 <main>
-  <h1>Napoleon's Theorem (1825)</h1>
-  <p class="credit">attributed to Napoleon Bonaparte · first published by William Rutherford, 1825</p>
-  <p class="statement">If on the sides of any triangle equilateral triangles be described outwards, the straight
-  lines joining their centres form an equilateral triangle.</p>
+  <h1>Napoleon's Theorem (1820)</h1>
+  <p class="credit">an examination at the University of Dublin, 1820 · named after Napoleon by 1867</p>
+  <p class="statement">On the sides of any triangle <span id="g-abc"></span> draw equilateral triangles
+  (<span id="g-bxc"></span>, <span id="g-cya"></span>, <span id="g-azb"></span>) outwards.</p>
+  <p class="statement">The lines joining their centres <span id="g-dot"></span> form an equilateral triangle
+  <span id="g-lmn"></span>.</p>
   <canvas id="c" width="900" height="600" data-figure-width="600"></canvas>
   <div class="readout" id="readout"></div>
   <div class="controls">
@@ -48,6 +50,18 @@ function draw() {
   const X = rot(C, B, -60 * s), Y = rot(A, C, -60 * s), Z = rot(B, A, -60 * s);
   const L = circumcenter(B, C, X), M = circumcenter(C, A, Y), N = circumcenter(A, B, Z);
   g.clearRect(0, 0, W, Ht);
+  // the statement's glyphs, as the book's, each drawn as this page's figure draws it: the triangle, the
+  // equilateral triangles by their dashed sides, a centre as its dot, the triangle of centres;
+  // each shape in its own fixed square box, so no line of text changes height as the corners move
+  const square = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return [...pts, [Math.min(...xs) + m, Math.min(...ys) + m]]; };
+  set('g-abc', refPoly([A, B, C], BLK, { box: square([A, B, C]), scale: 1.5 }));
+  set('g-bxc', refLines([[B, X, RED, true], [X, C, RED, true], [C, B, BLK]], { box: square([B, X, C]) }));
+  set('g-cya', refLines([[C, Y, BLUE, true], [Y, A, BLUE, true], [A, C, BLK]], { box: square([C, Y, A]) }));
+  set('g-azb', refLines([[A, Z, YEL, true], [Z, B, YEL, true], [B, A, BLK]], { box: square([A, Z, B]) }));
+  set('g-dot', refDot());
+  set('g-lmn', refLines([[L, M, BLK, true], [M, N, BLK, true], [N, L, BLK, true]], { box: square([L, M, N]) }));
 
   // as on the main page, without the proof's pieces: the equilateral triangles dashed in their colours, the
   // triangle black, and the triangle of the centres black dashed, its corners as dots

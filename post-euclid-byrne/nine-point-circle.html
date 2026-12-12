@@ -20,15 +20,14 @@
   <h1>The Nine-Point Circle (1821)</h1>
   <p class="credit">Charles-Julien Brianchon and Jean-Victor Poncelet, 1821 · Karl Wilhelm Feuerbach, 1822</p>
   <div class="statement">
-    <p>In any triangle, these nine points lie on one circle:</p>
+    <p>In any triangle <span id="g-abc"></span>, these nine points lie on one circle <span id="g-n"></span> (the nine-point circle):</p>
     <ul>
-      <li>the middle points of the sides;</li>
-      <li>the feet of the heights;</li>
-      <li>the middle points of the lines from the corners to the point where the
-      heights meet.</li>
+      <li>the middle points of the sides, <span id="g-d"></span>, <span id="g-e"></span>, <span id="g-f"></span>;</li>
+      <li>the feet of the heights, <span id="g-k"></span>, <span id="g-l"></span>, <span id="g-m"></span>;</li>
+      <li>the middle points <span id="g-x"></span>, <span id="g-y"></span>, <span id="g-z"></span> of the lines from the corners to the point <span id="g-h"></span> where the heights meet.</li>
     </ul>
   </div>
-  <canvas id="c" width="900" height="600" data-figure-width="540"></canvas>
+  <canvas id="c" width="900" height="520" data-figure-width="540"></canvas>
   <div class="controls">
     Drag the corners of the triangle.
     <label><input type="checkbox" id="labels"> letters</label>
@@ -41,16 +40,25 @@
 </main>
 <script src="byrne.js"></script>
 <script>
-const S = 110, OX = 230, OY = 480;           // px per unit, where B sits on the canvas
+const S = 110, OX = 230, OY = 400;           // px per unit, where B sits on the canvas
 const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] };
 let P = JSON.parse(JSON.stringify(init));
 
-function rightAngle(v, p, q, col) {   // the sector at v between v→p and v→q
-  const a = toS(v), r = 22;
-  const ang = x => { const s = toS(x); return Math.atan2(s[1] - a[1], s[0] - a[0]); };
-  let a1 = ang(p), d = ang(q) - a1;
-  while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-  g.fillStyle = col; g.beginPath(); g.moveTo(...a); g.arc(a[0], a[1], r, a1, a1 + d, d < 0); g.fill();
+// the two outermost of some points on one line, so a height reaches its corner, its foot and H, wherever they fall
+function outermost(pts) {
+  const d = sub(pts[1], pts[0]), t = q => dot(sub(q, pts[0]), d);
+  const s = [...pts].sort((a, b) => t(a) - t(b));
+  return [s[0], s[s.length - 1]];
+}
+// where a foot falls beyond its side, the side produced to it, thin
+function produced(a, b, f) {
+  const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
+  if (t < 0) seg(a, f, BLK, THIN); else if (t > 1) seg(b, f, BLK, THIN);
+}
+// the stubs at a foot f on the line ab: the side both ways, or, beyond it, the thin line produced back to it
+function sideStubs(a, b, f) {
+  const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
+  return t < 0 ? [[a, BLK, false, THIN]] : t > 1 ? [[b, BLK, false, THIN]] : [[a, BLK], [b, BLK]];
 }
 
 function draw() {
@@ -63,13 +71,29 @@ function draw() {
 
   // the circle, the right angles, the thin perpendiculars, the dashed rectangle, the
   // diameters, and the triangle over them
-  const n = toS(N); g.strokeStyle = RED; g.lineWidth = 2.5;
-  g.beginPath(); g.arc(n[0], n[1], Math.hypot(...sub(D, N)) * S * fit, 0, 2 * Math.PI); g.stroke();
-  rightAngle(K, D, X, RED); rightAngle(L, E, Y, BLUE); rightAngle(M, F, Z, YEL);
-  seg(A, K, BLK, THIN); seg(B, L, BLK, THIN); seg(C, M, BLK, THIN);
+  ring(N, len(sub(D, N)), RED, PEN);
+  sector(K, D, X, RED, 22); sector(L, E, Y, BLUE, 22); sector(M, F, Z, YEL, 22);
+  produced(B, C, K); produced(C, A, L); produced(A, B, M);
+  seg(...outermost([A, K, H]), BLK, THIN); seg(...outermost([B, L, H]), BLK, THIN); seg(...outermost([C, M, H]), BLK, THIN);
   [[F, E], [E, Z], [Z, Y], [Y, F]].forEach(([p, q]) => seg(p, q, BLK, PEN, DASH));
-  seg(D, X, RED, PEN); seg(E, Y, BLUE, PEN); seg(F, Z, YEL, PEN);
+  seg(D, N, RED, PEN); seg(N, X, RED, PEN, DASH); seg(E, N, BLUE, PEN); seg(N, Y, BLUE, PEN, DASH);
+  seg(F, N, YEL, PEN); seg(N, Z, YEL, PEN, DASH);
   seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  // the statement's glyphs, as the book's: each point by the lines meeting it, drawn as the figure draws them
+  const thin = (p) => [p, BLK, false, THIN], dashed = (p) => [p, BLK, true];
+  set('g-abc', refPoly([A, B, C], BLK));
+  set('g-n', refCircle(RED));
+  set('g-d', refPoint(D, [[X, RED], [B, BLK], [C, BLK]]));
+  set('g-e', refPoint(E, [dashed(F), dashed(Z), [Y, BLUE], [C, BLK], [A, BLK]]));
+  set('g-f', refPoint(F, [dashed(E), dashed(Y), [Z, YEL], [A, BLK], [B, BLK]]));
+  set('g-k', refPoint(K, [thin(A), thin(H), ...sideStubs(B, C, K)]));
+  set('g-l', refPoint(L, [thin(B), thin(H), ...sideStubs(C, A, L)]));
+  set('g-m', refPoint(M, [thin(C), thin(H), ...sideStubs(A, B, M)]));
+  set('g-x', refPoint(X, [thin(A), thin(H), [D, RED, true]]));
+  set('g-y', refPoint(Y, [thin(B), thin(H), dashed(F), dashed(Z), [E, BLUE, true]]));
+  set('g-z', refPoint(Z, [thin(C), thin(H), dashed(E), dashed(Y), [F, YEL, true]]));
+  set('g-h', refPoint(H, [thin(A), thin(K), thin(B), thin(L), thin(C), thin(M)]));
 
   // the corners that can be dragged
   for (const k of 'ABC') { const s = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';

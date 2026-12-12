@@ -1,0 +1,107 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Centre of Napoleon's Triangle</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Centre of Napoleon's Triangle</h1>
+  <p class="credit">a corollary to Napoleon's theorem · stated by 1867</p>
+  <p class="statement">In a triangle <span class="g-abc"></span> whose angles are all less than 120°, the centre
+  <span id="g-g"></span> of the equilateral triangle <span id="g-lmn"></span> of Napoleon's theorem is the point
+  where the medians of <span class="g-abc"></span> meet.</p>
+  <canvas id="c" width="900" height="600" data-figure-width="540"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 90, OX = 268, OY = 327;            // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [2.55, 1.99], B: [0, 0], C: [3, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // outwards is to the right of B → C → A going round, whichever way the triangle turns
+  const s = Math.sign(cross(sub(C, B), sub(A, B))) || 1;
+  const X = rot(C, B, -60 * s), Y = rot(A, C, -60 * s), Z = rot(B, A, -60 * s);
+  const L = circumcenter(B, C, X), M = circumcenter(C, A, Y), N = circumcenter(A, B, Z);
+  // D the middle of BC; G where the medians meet
+  const D = mid(B, C), G = along(A, D, 2 / 3);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the centre page: the medians from A and from X through D, thin; the triangle of centres, dashed black;
+  // the thirds from G, dashed, each in the colour of the line it is a third of
+  seg(A, D, BLK, THIN); seg(D, X, BLK, THIN);
+  seg(L, M, BLK, PEN, DASH); seg(M, N, BLK, PEN, DASH); seg(N, L, BLK, PEN, DASH);
+  seg(G, L, RED, PEN, DASH); seg(G, M, BLUE, PEN, DASH); seg(G, N, YEL, PEN, DASH);
+  // the lines from the far corners; the equilateral triangles, thin; the triangle black
+  seg(A, X, RED, PEN); seg(B, Y, BLUE, PEN); seg(C, Z, YEL, PEN);
+  seg(B, X, RED, THIN); seg(X, C, RED, THIN); seg(C, Y, BLUE, THIN); seg(Y, A, BLUE, THIN);
+  seg(A, Z, YEL, THIN); seg(Z, B, YEL, THIN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    label('X', X, c); label('Y', Y, c); label('Z', Z, c);
+    label('L', L, G); label('M', M, G); label('N', N, G);
+    label('D', D, A); label('G', G, add(G, [-0.3, 0]));
+  }
+
+  // the statement's glyphs, as the book's: G by its three thirds, as its glyph omits the median through it; each
+  // shape in its own fixed square box, so no line of text changes height as the corners move
+  const square = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return [...pts, [Math.min(...xs) + m, Math.min(...ys) + m]]; };
+  set('g-abc', refPoly([A, B, C], BLK, { box: square([A, B, C]) }));
+  set('g-g', refPoint(G, [[L, RED, true], [M, BLUE, true], [N, YEL, true]]));
+  set('g-lmn', refLines([[L, M, BLK, true], [M, N, BLK, true], [N, L, BLK, true]], { box: square([L, M, N]) }));
+
+  const big = Math.max(angleAt(A, B, C), angleAt(B, C, A), angleAt(C, A, B));
+  document.getElementById('note').textContent = big >= 120 ?
+    'An angle of the triangle is now 120° or more, which the statement leaves out.' : '';
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>

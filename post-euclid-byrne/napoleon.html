@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Napoleon's Theorem</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto 1em; text-align: left; line-height: 1.4; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .note { min-height: 1.4em; font-size: 0.85em; color: rgb(217, 77, 26); margin-top: 0.3em; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.3em; }
+  .controls label { margin-right: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>Napoleon's Theorem (1820)</h1>
+  <p class="credit">an examination at the University of Dublin, 1820 · named after Napoleon by 1867</p>
+  <p class="statement">On the sides of any triangle <span id="g-abc"></span> draw equilateral triangles
+  (<span id="g-bxc"></span>, <span id="g-cya"></span>, <span id="g-azb"></span>) outwards. The lines joining
+  their centres form an equilateral triangle <span id="g-lmn"></span>.</p>
+  <canvas id="c" width="900" height="600" data-figure-width="540"></canvas>
+  <div class="note" id="note"></div>
+  <div class="controls">
+    Drag the corners of the triangle.
+    <label><input type="checkbox" id="labels"> letters</label>
+    <button id="reset">Reset</button>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+const S = 80, OX = 316, OY = 325;            // px per unit, where B sits on the canvas
+// the corners, as on the main page
+const init = { A: [2.55, 1.99], B: [0, 0], C: [3, 0] };
+let P = JSON.parse(JSON.stringify(init));
+
+function draw() {
+  const { A, B, C } = P;
+  // outwards is to the right of B → C → A going round, whichever way the triangle turns
+  const s = Math.sign(cross(sub(C, B), sub(A, B))) || 1;
+  const X = rot(C, B, -60 * s), Y = rot(A, C, -60 * s), Z = rot(B, A, -60 * s);
+  const L = circumcenter(B, C, X), M = circumcenter(C, A, Y), N = circumcenter(A, B, Z);
+  // F, where the circles meet, the Fermat point; the lines joining the centres cross AF, BF, CF in P, Q, R
+  const F = meet(B, Y, C, Z);
+  const Pt = meet(M, N, A, F), Q = meet(N, L, B, F), R = meet(L, M, C, F);
+  g.clearRect(0, 0, W, Ht);
+
+  // as on the main page: the circles about the equilateral triangles, thin
+  ring(L, len(sub(B, L)), RED, THIN); ring(M, len(sub(C, M)), BLUE, THIN); ring(N, len(sub(A, N)), YEL, THIN);
+  // the 120° at F, the right angles at P and Q, the 60° at N
+  sector(F, A, B, YEL, 26); sector(Pt, N, F, BLUE, 22); sector(Q, F, N, RED, 22); sector(N, M, L, BLK, 26);
+  // the common chords, dashed black; the triangle of centres, dashed, each piece in the colour of its circle's side
+  seg(A, F, BLK, PEN, DASH); seg(B, F, BLK, PEN, DASH); seg(C, F, BLK, PEN, DASH);
+  seg(L, R, RED, PEN, DASH); seg(R, M, BLUE, PEN, DASH); seg(M, Pt, BLUE, PEN, DASH);
+  seg(Pt, N, YEL, PEN, DASH); seg(N, Q, YEL, PEN, DASH); seg(Q, L, RED, PEN, DASH);
+  // each equilateral triangle in its colour, and the triangle black
+  seg(B, X, RED, PEN); seg(X, C, RED, PEN); seg(C, Y, BLUE, PEN); seg(Y, A, BLUE, PEN);
+  seg(A, Z, YEL, PEN); seg(Z, B, YEL, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  for (const k of Object.keys(P)) { const p = toS(P[k]); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(p[0], p[1], 11, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    const c = mul(add(add(A, B), C), 1 / 3);
+    label('A', A, c); label('B', B, c); label('C', C, c);
+    label('X', X, c); label('Y', Y, c); label('Z', Z, c);
+    label('L', L, X); label('M', M, Y); label('N', N, Z);
+    label('F', F, add(F, [0.2, -0.3])); label('P', Pt, F); label('Q', Q, F); label('R', R, F);
+  }
+
+  // the statement's glyphs, as the book's; each shape in its own fixed square box, so no line of text changes
+  // height as the corners move
+  const square = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return [...pts, [Math.min(...xs) + m, Math.min(...ys) + m]]; };
+  set('g-abc', refPoly([A, B, C], BLK, { box: square([A, B, C]), scale: 1.5 }));
+  set('g-bxc', refLines([[B, X, RED], [X, C, RED], [C, B, BLK]], { box: square([B, X, C]) }));
+  set('g-cya', refLines([[C, Y, BLUE], [Y, A, BLUE], [A, C, BLK]], { box: square([C, Y, A]) }));
+  set('g-azb', refLines([[A, Z, YEL], [Z, B, YEL], [B, A, BLK]], { box: square([A, Z, B]) }));
+  set('g-lmn', refLines([[L, R, RED, true], [R, M, BLUE, true], [M, Pt, BLUE, true], [Pt, N, YEL, true],
+    [N, Q, YEL, true], [Q, L, RED, true]], { box: square([L, M, N]) }));
+
+  const big = Math.max(angleAt(A, B, C), angleAt(B, C, A), angleAt(C, A, B));
+  document.getElementById('note').textContent = big >= 120 ?
+    'An angle of the triangle is now 120° or more, which the proof leaves out.' : '';
+}
+
+// dragging
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = pointer(e);
+  for (const k of Object.keys(P)) if (near(k, x, y)) { drag = k; cv.setPointerCapture(e.pointerId); break; }
+});
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (drag) { P[drag] = toW(x, y); draw(); return; }
+  cv.style.cursor = Object.keys(P).some(k => near(k, x, y)) ? 'grab' : 'default';
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>
