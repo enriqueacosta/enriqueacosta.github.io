@@ -15,6 +15,12 @@
     --grass:#2fa36b;       /* grass ticks on the ground */
     --mover:#d64b7f;       /* moving blocks (up-down and sideways) */
     --mover-fill:#fadbe6;  /* inside of the moving blocks */
+    --bounce:#16968e;      /* bounce pads */
+    --bounce-fill:#c8eee8;
+    --crumble:#a0652d;     /* crumbling blocks */
+    --crumble-fill:#f0dfc6;
+    --wind:#3d9ad1;        /* updraft gusts */
+    --lava:#e8582a;        /* glow inside the volcano */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;overflow:hidden;background:#e7e2d4;}
@@ -207,6 +213,12 @@ const CSSVAR = n => getComputedStyle(document.documentElement).getPropertyValue(
 const GRASS = CSSVAR('--grass');
 const MOVER = CSSVAR('--mover');
 const MOVER_FILL = CSSVAR('--mover-fill');
+const BOUNCE = CSSVAR('--bounce');
+const BOUNCE_FILL = CSSVAR('--bounce-fill');
+const CRUMBLE = CSSVAR('--crumble');
+const CRUMBLE_FILL = CSSVAR('--crumble-fill');
+const WIND_COLOR = CSSVAR('--wind');
+const LAVA = CSSVAR('--lava');
 
 // ---------- sizing ----------
 let W=0,H=0,DPR=1, groundBaseY=0, R=16;
@@ -561,10 +573,103 @@ const LEVELS = [
       {x0:4600,x1:4740,text:'this block bobs — over it when low, under it when high'},
       {x0:4920,x1:5070,text:'last one slides sideways — watch its rhythm'}
     ]
+  },
+  { // ===== LEVEL 8 — The Volcano =====
+    name:"The Volcano",
+    ground:[
+      {x:-400,up:0},{x:250,up:0},
+      {x:350,up:30},{x:450,up:0},                  // little hump at the start
+      {x:1900,up:0},                               // (crumbling bridge over the pit 1900–2450)
+      {x:3400,up:0},                               // (updraft over the pit 3400–3800)
+      // THE VOLCANO — symmetric around x=4700, crater 220 wide, spikes at the bottom
+      {x:4330,up:0},{x:4540,up:130},{x:4590,up:130}, // left slope + rim
+      {x:4610,up:-50},{x:4790,up:-50},               // down into the crater, flat floor
+      {x:4810,up:130},{x:4860,up:130},{x:5070,up:0}, // right rim + slope
+      {x:5900,up:0},                               // (long up-and-down crumbling bridge over the pit 5900–7000)
+      {x:8400,up:0}
+    ],
+    gaps:[ {x0:1900,x1:2450},{x0:3400,x1:3800},{x0:5900,x1:7000} ],
+    spikes:[
+      {x:600,size:34},{x:660,size:34},                         // pair before the bounce pad
+      {x:3190,size:36},                                        // right after the spiky ceiling
+      {x:4630,size:36},{x:4658,size:36},{x:4686,size:36},      // crater floor
+      {x:4714,size:36},{x:4742,size:36},{x:4770,size:36},
+      {x:5500,size:20},                                        // little triangle under the 2nd ceiling — small hop only
+      {x:7240,size:40},{x:7275,size:40},{x:7310,size:40},      // spike field — take the bounce pad
+      {x:7345,size:40},{x:7380,size:40}
+    ],
+    platforms:[
+      {x:1180,up:230,w:220}                        // tall wall — too high to jump, use the bounce pad
+    ],
+    bouncers:[
+      {x:980,w:50},                                // launches you onto the wall
+      {x:7150,w:50}                                // launches you over the spike field
+    ],
+    crumblers:[                                    // crack and fall `delay` seconds after you land on them
+      {x:1940,up:40,w:170,delay:0.25},
+      {x:2200,up:40,w:170,delay:0.25},
+      // 2nd bridge: longer, steps up then down, and crumbles faster
+      {x:5940,up:40, w:130,delay:0.22},
+      {x:6160,up:100,w:120,delay:0.22},
+      {x:6380,up:160,w:120,delay:0.22},
+      {x:6600,up:90, w:120,delay:0.22},
+      {x:6810,up:30, w:120,delay:0.22}
+    ],
+    ceilings:[
+      {x0:2700,x1:3100,room:22},                   // spikes just above your head — don't jump
+      {x0:5300,x1:5700,room:95}                    // a bit more room: a small hop over the triangle, not a big jump
+    ],
+    winds:[
+      {x0:3360,x1:3760,topUp:180}                  // updraft carries you over the pit
+    ],
+    volcanoes:[
+      {x:4700,rimUp:130,floorUp:-50,halfHole:110}  // decoration: lava glow + smoke
+    ],
+    sliders:[
+      {x0:4000,x1:4220,w:44,h:44,lift:0,period:2.2,phase:0}
+    ],
+    movers:[
+      {x:7670,w:46,h:54,baseUp:80,amp:70,period:1.8,phase:0}  // last gate before the flag
+    ],
+    coins:[
+      {x:160,up:22},                               // the one on the ground
+      {x:630,up:120},
+      {x:1150,up:330},                             // top of the bounce
+      {x:1290,up:300},
+      {x:2025,up:120},{x:2285,up:120},             // over the crumbling blocks
+      {x:2800,up:18},{x:2900,up:18},{x:3000,up:18},// under the spiky ceiling
+      {x:3480,up:180},{x:3560,up:200,ring:true},{x:3650,up:180}, // in the updraft
+      {x:4110,up:130},
+      {x:4700,up:360,ring:true},                   // big coin over the crater
+      {x:5380,up:18},{x:5620,up:18},               // under the 2nd ceiling
+      {x:6220,up:180},{x:6440,up:250,ring:true},{x:6660,up:170}, // over the long bridge
+      {x:7310,up:300},
+      {x:7820,up:22}
+    ],
+    checkpoints:[0,1700,2550,3900,4280,5150,5750,7050],
+    finishX:7870,
+    scenery:[
+      {x:700,type:'bush',h:90,w:150},{x:2300,type:'peak',h:140,w:240},
+      {x:3700,type:'bush',h:110,w:160},{x:6400,type:'peak',h:200,w:320},
+      {x:7500,type:'peak',h:160,w:260}
+    ],
+    hints:[
+      {x0:0,x1:560,text:'new tricks ahead — read the signs!'},
+      {x0:760,x1:970,text:'roll onto the green pad — don\'t jump over it'},
+      {x0:1700,x1:1890,text:'cracked blocks crumble — hop off fast'},
+      {x0:2560,x1:2690,text:'spiky ceiling — don\'t jump until you\'re out'},
+      {x0:3230,x1:3350,text:'updraft — let it carry you'},
+      {x0:4280,x1:4530,text:'volcano! jump the crater from the very rim (or double-tap)'},
+      {x0:5150,x1:5290,text:'another ceiling — just a SMALL hop over the little spike'},
+      {x0:5750,x1:5890,text:'long bridge — up, up, then down… keep hopping'},
+      {x0:7050,x1:7145,text:'pad again — bounce over the spikes'},
+      {x0:7500,x1:7660,text:'last gate — over it or under it'}
+    ]
   }
 ];
 
 let GROUND,GAPS,SPIKES,PLATFORMS,COINS,CHECKPOINTS,FINISH_X,SCENERY,HINTS,MOVERS,FLOATERS,PORTALS,SLIDERS;
+let BOUNCERS,CRUMBLERS,CEILINGS,WINDS,VOLCANOES;
 let levelIndex=0;
 function loadLevel(i){
   levelIndex=i; const L=LEVELS[i];
@@ -575,6 +680,19 @@ function loadLevel(i){
   for(const f of FLOATERS){ f.topUp=groundUpAt(f.x+f.w/2)+f.floatGap+f.h; f.botUp=f.topUp-f.h; }
   PORTALS=L.portals||[];
   SLIDERS=L.sliders||[];
+  BOUNCERS=L.bouncers||[];
+  CRUMBLERS=L.crumblers||[]; resetCrumblers();
+  CEILINGS=L.ceilings||[];
+  WINDS=L.winds||[];
+  VOLCANOES=L.volcanoes||[];
+}
+function resetCrumblers(){ for(const c of CRUMBLERS) c.touchT=null; }
+// a crumbling block is gone (no longer solid) once its delay has run out after being touched
+function crumbleGone(c){ return c.touchT!==null && gameT-c.touchT > c.delay; }
+function windAt(x){ for(const w of WINDS){ if(x>=w.x0 && x<=w.x1) return w; } return null; }
+// spiky ceiling: screen Y of the spike tips at world x (leaves `room` px above a rolling ball)
+function ceilingTipY(c, x){
+  return groundBaseY - groundUpAt(Math.max(c.x0,Math.min(c.x1,x))) - (2*R + c.room);
 }
 loadLevel(0);
 
@@ -630,11 +748,15 @@ const HOLD_G = 1250;    // reduced gravity while holding & rising
 const HOLD_MAX = 0.24;  // seconds of hold assist
 const COYOTE = 0.09;
 const DBL_WINDOW = 0.26;
+const BOUNCE_V = 1300;  // bounce-pad launch (~325px high, higher than any normal jump)
+const WIND = 4200;      // updraft push (beats gravity, so the ball floats up)
+const WIND_MAX_UP = 380, WIND_MAX_DOWN = 380; // the wind keeps the ball's speed gentle
 
 let state='menu';       // menu | play | pause | win
 let ball, coinsGot, coinsTotal, tries, runStart, deathFlash, hintText, portalFlash=0;
-let pausedAt=0;
-let camY=0;            // vertical camera offset (render only)         // when the current pause began (ms)
+let pausedAt=0;        // when the current pause began (ms)
+let camY=0;            // vertical camera offset (render only)
+let gameT=0;           // seconds of play time (stops while paused) — used by crumbling blocks & bounce pads
 let chosenColor = '#e5732e';
 
 function resetBall(fromCheckpoint){
@@ -681,6 +803,7 @@ function startGame(idx){
   if(idx!==undefined) loadLevel(idx);
   coinsGot=0; tries=1; coinsTotal = COINS.reduce((s,c)=>s+(c.ring?3:1),0);
   COINS.forEach(c=>c.got=false);
+  resetCrumblers();
   resetBall(false);
   runStart = performance.now();
   deathFlash=0; hintText='';
@@ -690,6 +813,7 @@ function startGame(idx){
 function die(){
   tries++;
   deathFlash=0.28;
+  resetCrumblers();
   resetBall(true);
 }
 function doPause(){ if(state!=='play')return; state='pause'; pausedAt=performance.now(); show('pause',true); }
@@ -713,6 +837,7 @@ function show(id,on){ document.getElementById(id).classList.toggle('hidden',!on)
 function update(dt){
   if(state!=='play') return;
   const now = performance.now()/1000;
+  gameT += dt;
   if(deathFlash>0) deathFlash=Math.max(0,deathFlash-dt);
   if(portalFlash>0) portalFlash=Math.max(0,portalFlash-dt);
 
@@ -744,7 +869,11 @@ function update(dt){
     if(ball.holding && !holdDown && ball.vy<0){ ball.vy*=0.5; } // jump cut on release
     ball.holding=false;
   }
+  // updraft: pushes the ball up until it reaches the zone's float height
+  const wind = windAt(ball.x);
+  if(wind && (groundBaseY - ball.y) < wind.topUp) g -= WIND;
   ball.vy += g*dt;
+  if(wind) ball.vy = Math.max(-WIND_MAX_UP, Math.min(WIND_MAX_DOWN, ball.vy));
   const prevBottom = ball.y+R;
   ball.y += ball.vy*dt;
 
@@ -762,9 +891,36 @@ function update(dt){
       }
     }
   }
+  for(const c of CRUMBLERS){ // crumbling blocks: solid from above until they fall
+    if(crumbleGone(c)) continue;
+    if(ball.x>=c.x-1 && ball.x<=c.x+c.w+1){
+      const top = groundBaseY - c.up;
+      if(ball.vy>=0 && prevBottom<=top+8 && ball.y+R>=top){
+        if(sy===null || top<sy) sy=top;
+      }
+    }
+  }
   if(sy!==null){
     if(ball.vy>=0 && ball.y+R>=sy && prevBottom<=sy+14){
       ball.y = sy-R; ball.vy=0; ball.grounded=true; ball.lastGround=now; ball.airBoostUsed=false;
+    }
+  }
+
+  if(ball.grounded){
+    // resting on a crumbling block starts its countdown
+    for(const c of CRUMBLERS){
+      if(c.touchT===null && ball.x>=c.x-1 && ball.x<=c.x+c.w+1 && Math.abs(ball.y+R-(groundBaseY-c.up))<1) c.touchT=gameT;
+    }
+    // bounce pads: touching one on the ground launches the ball
+    for(const b of BOUNCERS){
+      if(ball.x>=b.x-R*0.6 && ball.x<=b.x+b.w){
+        const gy = surfaceY(ball.x);
+        if(gy!==null && Math.abs(ball.y+R-gy)<2){
+          ball.vy=-BOUNCE_V; ball.grounded=false; ball.lastGround=-10; // no coyote jump to weaken the launch
+          ball.holding=false; ball.airBoostUsed=true; b.squashT=gameT;
+          break;
+        }
+      }
     }
   }
 
@@ -834,6 +990,16 @@ function update(dt){
       if(!(ball.grounded && Math.abs((ball.y+R)-top)<3)) { die(); return; }
     }
   }
+
+  // spiky ceilings — the spikes come down to just above a rolling ball, so any jump underneath is out
+  for(const c of CEILINGS){
+    if(ball.x+R*0.7>c.x0 && ball.x-R*0.7<c.x1){
+      if(ball.y-R*0.85 < ceilingTipY(c, ball.x)){ die(); return; }
+    }
+  }
+
+  // slammed into a steep wall of ground (like the far side of the volcano's crater) → out
+  { const gy=surfaceY(ball.x); if(gy!==null && ball.y > gy+2){ die(); return; } }
 
   // fell in a pit / off screen
   if(ball.y-R > H+60){ die(); return; }
@@ -1158,12 +1324,140 @@ function drawPortals(camX){
     }
   }
 }
+// filled wobbly polygon, outlined in ink (or a given color)
+function inkShape(pts, fill, stroke, width){
+  ctx.save(); ctx.fillStyle=fill;
+  ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for(const q of pts) ctx.lineTo(q[0],q[1]); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  inkStroke(pts.concat([pts[0]]), width||3, 1, stroke);
+}
+
+function drawVolcanoes(camX){
+  const t=performance.now()/1000;
+  for(const v of VOLCANOES){
+    const sx=v.x-camX; if(sx<-400||sx>W+400) continue;
+    const floorY=groundBaseY-v.floorUp, rimY=groundBaseY-v.rimUp;
+    // lava glow at the bottom of the crater
+    ctx.save(); ctx.globalAlpha=0.30+0.08*Math.sin(t*3); ctx.fillStyle=LAVA;
+    ctx.beginPath(); ctx.ellipse(sx, floorY, v.halfHole*0.8, 18, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+    // puffs of smoke drifting up out of the crater
+    for(let k=0;k<4;k++){
+      const ph=(t*0.3 + k/4)%1;
+      const px=sx + Math.sin(ph*5+k*1.7)*16, py=rimY - 6 - ph*130, pr=7+ph*18;
+      ctx.save(); ctx.globalAlpha=(1-ph)*0.45;
+      ctx.strokeStyle='rgba(43,63,160,1)'; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.arc(px,py,pr,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawWinds(camX){
+  const t=performance.now()/1000;
+  for(const w of WINDS){
+    if(w.x1-camX < -60 || w.x0-camX > W+60) continue;
+    const topY=groundBaseY-w.topUp, botY=groundBaseY+40;
+    // dashed line = the height the updraft carries you to
+    ctx.save(); ctx.setLineDash([3,9]);
+    inkStroke([[w.x0-camX, topY],[w.x1-camX, topY]],1.3,0.35,WIND_COLOR);
+    ctx.restore();
+    // rising gusts
+    const span=botY-(topY-40);
+    for(let gx=w.x0+16; gx<w.x1; gx+=34){
+      for(let n=0;n<2;n++){
+        const ph=((t*0.8 + wob(gx)*0.5 + n*0.5)%1+1)%1;
+        const y0=botY - ph*span;
+        const pts=[];
+        for(let s=0;s<=6;s++){ const yy=y0-s*5; pts.push([gx-camX+Math.sin(yy*0.08+gx)*4, yy]); }
+        inkStroke(pts,1.7,0.6*(1-ph*0.7),WIND_COLOR);
+      }
+    }
+  }
+}
+
+function drawBouncers(camX){
+  const t=performance.now()/1000;
+  for(const b of BOUNCERS){
+    const sx=b.x-camX; if(sx<-80||sx>W+80) continue;
+    const gy=groundBaseY-groundUpAt(b.x+b.w/2);
+    const since=gameT-(b.squashT ?? -99);
+    const stretch = (since>=0 && since<0.25) ? Math.sin(since/0.25*Math.PI) : 0; // spring pops up after a launch
+    const plateY = gy - 9 - stretch*12;
+    // spring
+    const zz=[]; const n=5;
+    for(let i=0;i<=n;i++) zz.push([sx+b.w/2+(i%2?7:-7), gy-(gy-plateY)*i/n]);
+    inkStroke(zz,2,1,BOUNCE);
+    inkStroke([[sx+4,gy],[sx+b.w-4,gy]],2.6,1,BOUNCE);
+    // top plate
+    inkShape([[sx,plateY-5],[sx+b.w,plateY-5],[sx+b.w,plateY],[sx,plateY]],BOUNCE_FILL,BOUNCE,2.4);
+    // bobbing "up" arrow
+    const ay=plateY-16-Math.abs(Math.sin(t*4))*5, mx=sx+b.w/2;
+    inkStroke([[mx-6,ay+5],[mx,ay-1],[mx+6,ay+5]],1.8,0.65,BOUNCE);
+    inkStroke([[mx-6,ay+11],[mx,ay+5],[mx+6,ay+11]],1.8,0.35,BOUNCE);
+  }
+}
+
+function drawCrumblers(camX){
+  const h=14;
+  for(const c of CRUMBLERS){
+    let sx=c.x-camX; if(sx<-200||sx>W+200) continue;
+    let top=groundBaseY-c.up, drop=0, spin=0, alpha=1;
+    if(c.touchT!==null){
+      const el=gameT-c.touchT;
+      if(el<=c.delay){ sx += Math.sin(el*90)*1.8; }        // shaking
+      else { const f=el-c.delay; drop=0.5*G*f*f; spin=f*1.6; alpha=Math.max(0,1-f*1.5); }
+      if(alpha<=0) continue;
+    }
+    // drawn as two halves so it visibly breaks apart when it falls
+    for(const half of [0,1]){
+      const hx=sx+half*c.w/2, hw=c.w/2;
+      ctx.save(); ctx.globalAlpha=alpha;
+      ctx.translate(hx+hw/2, top+drop+h/2); ctx.rotate(half? spin : -spin);
+      const j=k=>wob(c.x+half*7+k)*1.2;
+      const pts=[[-hw/2+j(0),-h/2+j(1)],[hw/2+j(2),-h/2+j(3)],[hw/2+j(4),h/2+j(5)],[-hw/2+j(6),h/2+j(7)]];
+      inkShape(pts,CRUMBLE_FILL,CRUMBLE,2.6);
+      // cracks
+      const cx0=(half? -hw/2+6 : hw/2-6);
+      inkStroke([[cx0,-h/2],[cx0+(half?5:-5),-1],[cx0+(half?1:-1),h/2]],1.4,0.8,CRUMBLE);
+      inkStroke([[-hw/4,-h/2+2],[-hw/4+6,2]],1.1,0.5,CRUMBLE);
+      ctx.restore();
+    }
+  }
+}
+
+function drawCeilings(camX){
+  const step=20, tooth=14;
+  for(const c of CEILINGS){
+    if(c.x1-camX < -60 || c.x0-camX > W+60) continue;
+    const topY=-camY-20; // above the top of the screen
+    const baseAt=x=>ceilingTipY(c,x)-tooth;
+    // body + teeth as one shape
+    const pts=[[c.x0-camX, topY],[c.x1-camX, topY]];
+    const teeth=[];
+    for(let x=c.x1; x>c.x0; x-=step){
+      teeth.push([x-camX, baseAt(x)]);
+      teeth.push([x-step/2-camX + wob(x)*1.2, ceilingTipY(c,x-step/2)]);
+    }
+    teeth.push([c.x0-camX, baseAt(c.x0)]);
+    inkShape(pts.concat(teeth),'#e9e3d3','rgba(43,63,160,1)',2.6);
+    // hatch on the body
+    ctx.save(); ctx.globalAlpha=0.25;
+    for(let x=c.x0+10; x<c.x1; x+=13){
+      const b=baseAt(x)-4;
+      inkStroke([[x-camX,b],[x-camX+16,b-60]],1.2,1);
+    }
+    ctx.restore();
+  }
+}
+
 function render(){
   ctx.clearRect(0,0,W,H);
   if(state==='menu'){ // idle preview
     const camX=0;
-    drawScenery(camX); drawGround(camX); drawPlatforms(camX);
-    drawFloaters(camX); drawSpikes(camX); drawPlatformSpikes(camX); drawMovers(camX); drawSliders(camX); drawPortals(camX); drawCoins(camX); return;
+    drawScenery(camX); drawVolcanoes(camX); drawWinds(camX); drawGround(camX); drawPlatforms(camX);
+    drawFloaters(camX); drawCrumblers(camX); drawBouncers(camX); drawSpikes(camX); drawPlatformSpikes(camX); drawCeilings(camX);
+    drawMovers(camX); drawSliders(camX); drawPortals(camX); drawCoins(camX); return;
   }
   const camX = Math.max(0, ball.x - W*0.32);
   // vertical camera: only moves when the ball would leave the top of the screen
@@ -1173,11 +1467,16 @@ function render(){
   if(camY < 0.5 && camYTarget===0) camY = 0;
   ctx.save(); ctx.translate(0, camY);
   drawScenery(camX);
+  drawVolcanoes(camX);
+  drawWinds(camX);
   drawGround(camX);
   drawPlatforms(camX);
   drawFloaters(camX);
+  drawCrumblers(camX);
+  drawBouncers(camX);
   drawSpikes(camX);
   drawPlatformSpikes(camX);
+  drawCeilings(camX);
   drawMovers(camX);
   drawSliders(camX);
   drawPortals(camX);
