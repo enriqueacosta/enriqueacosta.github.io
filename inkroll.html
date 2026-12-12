@@ -665,6 +665,198 @@ const LEVELS = [
       {x0:7050,x1:7145,text:'pad again — bounce over the spikes'},
       {x0:7500,x1:7660,text:'last gate — over it or under it'}
     ]
+  },
+  { // ===== LEVEL 9 — Ring of Fire =====
+    // A chain of volcanoes, each crossed a different way:
+    // V1 small (jump) · V2 double (land on the shared rim, jump again) · V3 huge (bounce onto a rock, then jump)
+    // V4 updraft inside the crater (drop in, get lifted out) · V5 cracked blocks across the crater
+    name:"Ring of Fire",
+    ground:[
+      {x:-400,up:0},{x:670,up:0},
+      // V1 — small, center 1000, crater 160 wide
+      {x:870,up:90},{x:920,up:90},{x:940,up:-40},{x:1060,up:-40},{x:1080,up:90},{x:1130,up:90},{x:1330,up:0},
+      {x:1560,up:0},
+      // V2 — double, centers 1900 & 2160, sharing the rim 1990–2070
+      {x:1760,up:120},{x:1810,up:120},{x:1830,up:-50},{x:1970,up:-50},{x:1990,up:120},
+      {x:2070,up:120},{x:2090,up:-50},{x:2230,up:-50},{x:2250,up:120},{x:2300,up:120},{x:2500,up:0},
+      {x:3090,up:0},
+      // V3 — huge, center 3600, crater 460 wide with a rock pillar in the middle
+      {x:3310,up:150},{x:3370,up:150},{x:3390,up:0},{x:3810,up:0},{x:3830,up:150},{x:3890,up:150},{x:4110,up:0},
+      {x:4450,up:0},
+      // V4 — center 4900, crater 400 wide, updraft inside
+      {x:4650,up:120},{x:4700,up:120},{x:4720,up:-60},{x:5080,up:-60},{x:5100,up:120},{x:5150,up:120},{x:5350,up:0},
+      {x:5590,up:0},
+      // V5 — center 6100, crater 520 wide, cracked blocks across
+      {x:5790,up:100},{x:5840,up:100},{x:5860,up:-60},{x:6340,up:-60},{x:6360,up:100},{x:6410,up:100},{x:6610,up:0},
+      {x:7400,up:0}
+    ],
+    gaps:[],
+    spikes:[
+      {x:560,size:34},
+      {x:955,size:30},{x:985,size:30},{x:1015,size:30},{x:1045,size:30},                     // V1 floor
+      {x:1850,size:32},{x:1875,size:32},{x:1900,size:32},{x:1925,size:32},{x:1950,size:32},  // V2 floors
+      {x:2110,size:32},{x:2135,size:32},{x:2160,size:32},{x:2185,size:32},{x:2210,size:32},
+      {x:3410,size:34},{x:3440,size:34},{x:3470,size:34},{x:3500,size:34},{x:3530,size:34},  // V3 floor (around the rock)
+      {x:3670,size:34},{x:3700,size:34},{x:3730,size:34},{x:3760,size:34},{x:3790,size:34},
+      {x:4740,size:36},{x:4780,size:36},{x:4820,size:36},{x:4860,size:36},{x:4900,size:36},  // V4 floor
+      {x:4940,size:36},{x:4980,size:36},{x:5020,size:36},{x:5060,size:36},
+      {x:5880,size:36},{x:5920,size:36},{x:5960,size:36},{x:6000,size:36},{x:6040,size:36},  // V5 floor
+      {x:6080,size:36},{x:6120,size:36},{x:6160,size:36},{x:6200,size:36},{x:6240,size:36},
+      {x:6280,size:36},{x:6320,size:36}
+    ],
+    platforms:[
+      {x:3550,up:250,w:100}                        // the rock in the middle of V3
+    ],
+    bouncers:[
+      {x:3320,w:50}                                // on V3's rim: launches you onto the rock
+    ],
+    winds:[
+      {x0:4760,x1:5110,topUp:230}                  // hot air inside V4 — drop in, it lifts you out
+    ],
+    crumblers:[
+      {x:5950,up:120,w:130,delay:0.22},            // across V5 — a full jump from the rim lands on the first
+      {x:6180,up:150,w:130,delay:0.22}
+    ],
+    volcanoes:[
+      {x:1000,rimUp:90, floorUp:-40,halfHole:80},
+      {x:1900,rimUp:120,floorUp:-50,halfHole:90},
+      {x:2160,rimUp:120,floorUp:-50,halfHole:90},
+      {x:3600,rimUp:150,floorUp:0,  halfHole:230},
+      {x:4900,rimUp:120,floorUp:-60,halfHole:200},
+      {x:6100,rimUp:100,floorUp:-60,halfHole:260}
+    ],
+    sliders:[                                      // all slower than the ball, so none can catch you from behind
+      {x0:180, x1:400, w:40,h:40,lift:0,period:2.2,phase:0},   // right at the start
+      {x0:1420,x1:1640,w:44,h:44,lift:0,period:2.2,phase:1.0}, // between V1 and V2, rides up V2's slope
+      {x0:2700,x1:2950,w:44,h:44,lift:0,period:2.4,phase:0},
+      {x0:4250,x1:4470,w:44,h:44,lift:0,period:2.4,phase:2.0}, // between V3 and V4
+      {x0:5460,x1:5700,w:44,h:44,lift:0,period:2.4,phase:0.5}  // between V4 and V5, rides up V5's slope
+    ],
+    movers:[
+      {x:6800,w:46,h:54,baseUp:80,amp:70,period:1.8,phase:0}  // last gate before the flag
+    ],
+    coins:[
+      {x:150,up:22},{x:290,up:130},{x:560,up:120},
+      {x:1000,up:280},                             // over V1
+      {x:1900,up:300},{x:2160,up:300},             // over V2's craters
+      {x:2830,up:130},
+      {x:3490,up:480,ring:true},                   // top of the bounce
+      {x:3600,up:300},                             // on the rock
+      {x:4360,up:130},
+      {x:4820,up:200},{x:4900,up:240,ring:true},{x:4980,up:200}, // in the hot air
+      {x:6015,up:190},{x:6245,up:230,ring:true},   // over the cracked blocks
+      {x:5580,up:150},
+      {x:6800,up:210},{x:6950,up:22}
+    ],
+    checkpoints:[0,1360,2600,4160,5420,6680],
+    finishX:7000,
+    scenery:[
+      {x:400,type:'bush',h:90,w:150},{x:2600,type:'peak',h:150,w:260},
+      {x:4250,type:'bush',h:100,w:160},{x:6900,type:'bush',h:110,w:160}
+    ],
+    hints:[
+      {x0:0,x1:170,text:'a chain of volcanoes — each one crossed a different way'},
+      {x0:1340,x1:1640,text:'sliders between the volcanoes — watch their rhythm'},
+      {x0:600,x1:860,text:'small one — just jump it'},
+      {x0:1650,x1:1740,text:'two craters — land on the middle rim, jump again fast'},
+      {x0:3100,x1:3300,text:'too wide to jump — bounce onto the rock, then jump'},
+      {x0:4400,x1:4640,text:'drop in! the hot air lifts you out'},
+      {x0:5450,x1:5780,text:'last one — hop the cracked blocks across'},
+      {x0:6680,x1:6790,text:'last gate — over it or under it'}
+    ]
+  },
+  { // ===== LEVEL 10 — Sky Islands =====
+    // Almost no ground: little islands over a bottomless sky. Inside a pit the ground line is
+    // never drawn, so the control points there are "hidden" and only used to place things
+    // (the black hole on top of the pillar at x=6780 sits at hidden ground height 200).
+    name:"Sky Islands",
+    ground:[
+      {x:-400,up:0},{x:1150,up:0},                 // start island (pit 700–880) + island 2
+      {x:1900,up:30},{x:2300,up:30},               // island 3 (a bit higher)
+      {x:2850,up:0},{x:5700,up:0},                 // island 5, island 6
+      {x:5800,up:40},{x:6250,up:40},               // island 7
+      {x:6690,up:200},{x:6830,up:200},{x:6900,up:0}, // hidden: puts the black hole on top of the pillar
+      {x:7450,up:0},{x:8600,up:0}                  // last island
+    ],
+    gaps:[
+      {x0:700,x1:880},                             // first jump
+      {x0:1150,x1:1900},                           // stepping-stone pillars
+      {x0:2300,x1:2850},                           // tall pillar
+      {x0:3200,x1:4420},                           // two updrafts + cracked block
+      {x0:4900,x1:5800},                           // floating & cracked blocks
+      {x0:6250,x1:7450}                            // the finale
+    ],
+    spikes:[
+      {x:300,size:34},
+      {x:3080,size:36}                             // hop it right into the updraft
+    ],
+    platforms:[
+      {x:1240,up:60,w:100},{x:1440,up:110,w:100},{x:1660,up:60,w:100}, // stepping stones — sides are deadly
+      {x:2400,up:280,w:200},                       // the tall pillar (bounce up to it)
+      {x:6700,up:200,w:120}                        // pillar with the black hole on top
+    ],
+    bouncers:[
+      {x:2230,w:50},                               // up onto the tall pillar
+      {x:6170,w:50}                                // up to the high cracked block
+    ],
+    crumblers:[
+      {x:3610,up:110,w:150,delay:0.25},            // between the two updrafts — jump off it into the 2nd
+      {x:5170,up:120,w:110,delay:0.22},
+      {x:5560,up:100,w:150,delay:0.22},
+      {x:6400,up:240,w:130,delay:0.22}             // finale: from here jump to the black-hole pillar
+    ],
+    floaters:[
+      {x:4980,w:90, floatGap:30, h:30},            // land on top — sides & bottom are deadly
+      {x:5380,w:120,floatGap:120,h:40},
+      {x:6960,w:100,floatGap:120,h:40}             // the long way, past the black hole
+    ],
+    winds:[
+      {x0:3180,x1:3600,topUp:200},
+      {x0:3950,x1:4350,topUp:240},                 // only reachable with a real jump off the cracked block
+      {x0:7120,x1:7420,topUp:220}                  // the long way
+    ],
+    portals:[
+      {ax:6780,bx:7550}                            // black hole on the pillar → out on the last island
+    ],
+    movers:[
+      {x:4650,w:46,h:54,baseUp:90,amp:80,period:2.0,phase:0}
+    ],
+    sliders:[
+      {x0:7700,x1:7950,w:44,h:44,lift:0,period:2.4,phase:1}    // slower than the ball, can't catch you
+    ],
+    coins:[
+      {x:200,up:22},{x:300,up:120},{x:790,up:150},
+      {x:1290,up:130},{x:1490,up:190},{x:1710,up:130},  // over the stepping stones
+      {x:2100,up:60},
+      {x:2380,up:355},                             // top of the bounce
+      {x:2500,up:320},                             // on the tall pillar
+      {x:3080,up:130},
+      {x:3400,up:200},
+      {x:4150,up:260,ring:true},                   // in the 2nd updraft
+      {x:4650,up:210},
+      {x:5025,up:130},{x:5225,up:190},{x:5440,up:240,ring:true},
+      {x:6000,up:110},
+      {x:6450,up:310},                             // above the high cracked block
+      {x:7010,up:220},{x:7270,up:240,ring:true},   // the long way
+      {x:7830,up:130},{x:8100,up:22}
+    ],
+    checkpoints:[0,1000,2000,2950,4520,5900,7500],
+    finishX:8250,
+    scenery:[
+      {x:500,type:'bush',h:90,w:150},{x:2600,type:'peak',h:170,w:280},
+      {x:4600,type:'bush',h:100,w:160},{x:6800,type:'peak',h:200,w:320},
+      {x:8000,type:'bush',h:110,w:160}
+    ],
+    hints:[
+      {x0:0,x1:600,text:'sky islands — the ground runs out. Don\'t fall!'},
+      {x0:1000,x1:1140,text:'stepping stones — land on top, never hit the sides'},
+      {x0:2000,x1:2220,text:'bounce up to the tall pillar, then jump far'},
+      {x0:2950,x1:3170,text:'hop the spike into the updraft'},
+      {x0:3450,x1:3600,text:'jump off the cracked block into the next updraft!'},
+      {x0:4520,x1:4640,text:'over or under — then hop the floating blocks'},
+      {x0:5900,x1:6160,text:'bounce up, then jump to the black hole'},
+      {x0:7500,x1:7690,text:'last slider — watch its rhythm'}
+    ]
   }
 ];
 
