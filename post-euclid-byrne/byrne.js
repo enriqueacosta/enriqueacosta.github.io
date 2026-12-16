@@ -131,13 +131,19 @@ function refAnglePieces(v, pieces, { flat = false, scale = 1 } = {}) {
 }
 // A point of the figure by the lines meeting it, as short stubs: byrne.typ's ref-point.  Each stub runs from the
 // point towards the line's other end, [other end, colour, dashed, pen], the pen the figure's unless given (THIN); a
-// line through the point is a stub each way.  The glyph is BAR across, as the figure lies; scale: a larger one.
+// line through the point is a stub each way.  The glyph is BAR across, as the figure lies; scale: a larger one.  Its box
+// is one size for every point, and the stubs are centred in it, so a point whose lines all leave one way sits in the
+// middle of its box, not off to one side.
 function refPoint(v, stubs, { scale = 1 } = {}) {
   const r = scale * BAR / 2, c = r + PEN;
-  const end = q => { const d = sub(q, v), n = len(d); return [c + r * d[0] / n, c - r * d[1] / n]; };
+  const end = q => { const d = sub(q, v), n = len(d); return [r * d[0] / n, -r * d[1] / n]; };
   const drawn = stubs.filter(([q]) => len(sub(q, v)) > 1e-6);   // a line with no length has no direction
+  // the middle of what is drawn, the point and the stubs' ends, put at the middle of the box
+  const pts = [[0, 0], ...drawn.map(([q]) => end(q))], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const at = p => [c + p[0] - mx, c + p[1] - my];
   return `<svg width="${2 * c}" height="${2 * c}">` +
-    drawn.map(([q, col, dash, pen]) => svgLine([c, c], end(q), col, pen, dash)).join('') + '</svg>';
+    drawn.map(([q, col, dash, pen]) => svgLine(at([0, 0]), at(end(q)), col, pen, dash)).join('') + '</svg>';
 }
 // A circle of the figure as a ring in the text, BAR across: byrne.typ's ref-circle.  thin: true, as a thin circle
 // of the figure; dash: true, a dashed one, its gaps laid along it as a line's; scale: a larger ring.  lines: lines of the figure drawn across it, each [from, to, colour, dashed],
