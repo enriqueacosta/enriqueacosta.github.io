@@ -20,13 +20,12 @@
   <h1>The Centre and Radius of the Nine-Point Circle (1821)</h1>
   <p class="credit">a corollary to Charles-Julien Brianchon and Jean-Victor Poncelet, 1821</p>
   <div class="statement">
-    <p>In any triangle <span id="g-abc"></span>, the centre <span class="g-n"></span> of the nine-point
-    circle <span class="g-nine"></span> is on the Euler line <span id="g-oh"></span>, and its radius is half
-    the radius of the circle <span class="g-about"></span> about the triangle.</p>
-    <p>Moreover, <span class="g-n"></span> is halfway between the centre <span id="g-o"></span> of
-    <span class="g-about"></span> and the point <span class="g-h"></span> where the heights meet.</p>
-    <p>So <span class="g-nine"></span> is <span class="g-about"></span> shrunk by half towards
-    <span class="g-h"></span>.</p>
+    <p>In any triangle <span id="g-abc"></span>, the nine-point circle <span id="g-nine"></span> is the circle
+    <span class="g-about"></span> about the triangle shrunk by half towards the point <span class="g-h"></span>
+    where the heights meet.</p>
+    <p>In particular, its radius is half the radius of <span class="g-about"></span>, and its centre
+    <span id="g-n"></span> is on the Euler line <span id="g-oh"></span>, halfway between <span class="g-h"></span>
+    and the centre <span id="g-o"></span> of <span class="g-about"></span>.</p>
   </div>
   <canvas id="c" width="900" height="620" data-figure-width="600"></canvas>
   <div class="controls">
@@ -41,8 +40,8 @@
 </main>
 <script src="byrne.js"></script>
 <script>
-// Where this page differs from the book's centre page: its statement names the radius in words, where the book draws it
-// (#ref-line(N, X)), as the figure draws no radii; and the points are dots coloured as what they mark, where the book
+// Where this page differs from the book's centre page: its statement names the two radii in words, where the book draws
+// them (#ref-line(N, X), #ref-line(O, A)), as the figure draws no radii; and the points are dots coloured as what they mark, where the book
 // shows them by their lines.
 labelGap = 18;
 const S = 110, OX = 230, OY = 450;           // px per unit, where B sits on the canvas
@@ -72,7 +71,7 @@ function draw() {
   // triangle blue, the nine-point circle red, the heights yellow
   const o = refDot(BLUE), n = refDot(RED), h = refDot(YEL), nine = refCircle(RED), about = refCircle(BLUE);
   set('g-abc', refPoly([A, B, C], BLK));
-  set('g-n', n); set('g-nine', nine); set('g-oh', refLine(O, H, BLK, { thin: true }));
+  set('g-n', n); set('g-nine', nine); set('g-oh', refLine(H, O, BLK, { thin: true }));
   set('g-o', o); set('g-about', about); set('g-h', h);
 
   // the two circles the statement is about, at full weight; the heights yellow and thin; the line from O to H
