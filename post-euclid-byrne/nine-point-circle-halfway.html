@@ -1,0 +1,130 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Nine-Point Circle, Halfway</title>
+<style>
+  body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
+         margin: 0; padding: 24px 16px; background: #fff; color: #000; }
+  main { max-width: 900px; margin: 0 auto; text-align: center; }
+  h1 { font-weight: normal; font-size: 2em; margin: 0 0 0.2em; }
+  .credit { margin: 0 0 1.2em; }
+  .statement { font-style: italic; max-width: 36em; margin: 0 auto; text-align: left; line-height: 1.4; }
+  .statement p { margin: 0 0 0.3em; }
+  /* the row at least a line of text tall, as a row of bars alone is only as tall as a bar */
+  .display { display: grid; grid-template-columns: repeat(3, auto); grid-auto-rows: minmax(1.4em, auto); column-gap: 0.4em;
+             justify-content: center; align-items: center; margin: 0.4em auto; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: none; }
+  .controls { font-size: 0.85em; color: #555; margin-top: 0.5em; }
+  .controls label { margin-left: 1em; } .controls button { margin-left: 1em; }
+  footer { margin-top: 2.5em; font-size: 0.8em; color: #777; letter-spacing: 0.02em; }
+  footer .rule { width: 3em; margin: 0 auto 0.8em; border-top: 1px solid #ccc; }
+</style></head>
+<body>
+<main>
+  <h1>The Nine-Point Circle, Halfway (1821)</h1>
+  <p class="credit">a corollary to Charles-Julien Brianchon and Jean-Victor Poncelet, 1821</p>
+  <div class="statement">
+    <p>In any triangle <span id="g-abc"></span>, every line <span id="g-hp"></span> from the point
+    <span class="g-h"></span> where the heights meet to the circle <span id="g-about"></span> about the triangle is
+    cut in half by the nine-point circle <span class="g-nine"></span>:</p>
+    <div class="display" id="display"></div>
+    <p>Conversely, a line <span id="g-hq"></span> from <span class="g-h"></span> to the nine-point circle
+    <span class="g-nine"></span>, extended by its own length, ends on the circle <span id="g-ring"></span> about the
+    triangle.</p>
+  </div>
+  <canvas id="c" width="900" height="590" data-figure-width="600"></canvas>
+  <div class="controls">
+    Drag the line's end round the blue circle, or the corners of the triangle.
+    <div style="margin-top: 0.5em">
+      <label><input type="checkbox" id="labels"> letters</label>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+  <footer>
+    <div class="rule"></div>
+    Created by Enrique Acosta, 2026 · License: CC-BY-SA 4.0
+  </footer>
+</main>
+<script src="byrne.js"></script>
+<script>
+// The book's page: its figure in its colours and its statement with its glyphs.  The line's end goes round the blue circle.
+labelGap = 18;
+const S = 110, OX = 230, OY = 420;           // px per unit, where B sits on the canvas
+const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] }, initTurn = 357;
+let P = JSON.parse(JSON.stringify(init));
+let turn = initTurn;   // where the line ends on the blue circle, in degrees round it; on the red one it is the same
+
+// the two outermost of some points on one line, so a height reaches its corner, its foot and H, wherever they fall
+function outermost(pts) {
+  const d = sub(pts[1], pts[0]), t = q => dot(sub(q, pts[0]), d);
+  const s = [...pts].sort((a, b) => t(a) - t(b));
+  return [s[0], s[s.length - 1]];
+}
+// where a foot falls beyond its side, the side produced to it, thin
+function produced(a, b, f) {
+  const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
+  if (t < 0) seg(a, f, BLK, THIN); else if (t > 1) seg(b, f, BLK, THIN);
+}
+// the figure's points, for the drawing and the dragging alike: E the line's end on the blue circle, Q on the red one
+function points() {
+  const { A, B, C } = P;
+  const K = foot(A, B, C), L = foot(B, C, A), M = foot(C, A, B);
+  const O = circumcenter(A, B, C), H = sub(add(add(A, B), C), mul(O, 2)), N = mid(O, H), R = len(sub(A, O));
+  const end = deg => add(O, mul([Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)], R));
+  return { A, B, C, K, L, M, O, H, N, R, end, E: end(turn), Q: mid(H, end(turn)) };
+}
+
+function draw() {
+  const { A, B, C, K, L, M, O, H, N, R, E, Q } = points();
+  g.clearRect(0, 0, W, Ht);
+
+  // the statement's glyphs, H by the lines meeting it, drawn as the figure draws them
+  set('g-abc', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
+  set('g-hp', refLinePieces([[H, Q, RED], [Q, E, BLUE]])); set('g-hq', refLine(H, Q, RED));
+  set('g-h', refPoint(H, [[Q, RED], ...[A, K, B, L, C, M].map(p => [p, YEL, false, THIN])]));
+  set('g-about', refCircle(BLUE, { frame: [O, A], lines: [[A, B, BLK], [B, C, BLK], [C, A, BLK]] }));
+  set('g-ring', refCircle(BLUE)); set('g-nine', refCircle(RED));
+  document.getElementById('display').innerHTML =
+    `<span class="cell">${refLine(H, Q, RED)}</span>${displayCell('=')}<span class="cell">${refLine(Q, E, BLUE)}</span>`;
+
+  // the two circles; the heights, thin; the line; the triangle
+  ring(O, R, BLUE, PEN); ring(N, R / 2, RED, PEN);
+  produced(B, C, K); produced(C, A, L); produced(A, B, M);
+  for (const h of [[A, K, H], [B, L, H], [C, M, H]]) seg(...outermost(h), YEL, THIN);
+  seg(Q, E, BLUE, PEN); seg(H, Q, RED, PEN);
+  seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
+
+  // the points that can be dragged
+  for (const p of [A, B, C, E]) { const s = toS(p); g.fillStyle = 'rgba(38,89,153,0.2)';
+    g.beginPath(); g.arc(s[0], s[1], 12, 0, 2 * Math.PI); g.fill(); }
+
+  if (document.getElementById('labels').checked) {
+    for (const [t, p] of [['A', A], ['B', B], ['C', C], ['P', E]]) label(t, p, O);
+    for (const [t, p] of [['K', K], ['L', L], ['M', M]]) label(t, p, H);
+    const d = sub(E, H); label('Q', Q, add(Q, [d[1], -d[0]])); label('H', H, E);
+  }
+}
+
+// dragging: a corner goes where it is taken; the line's end goes round the blue circle
+let drag = null;
+const radius = 18;
+function under(x, y) {   // the nearest point within reach, the line's end before a corner it lies on
+  const q = points(), far = k => { const s = toS(q[k]); return Math.hypot(s[0] - x, s[1] - y); };
+  return ['E', 'A', 'B', 'C'].filter(k => far(k) < radius).sort((a, b) => far(a) - far(b))[0];
+}
+cv.addEventListener('pointerdown', e => { drag = under(...pointer(e)); if (drag) cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const [x, y] = pointer(e);
+  if (!drag) { cv.style.cursor = under(x, y) ? 'grab' : 'default'; return; }
+  if (drag === 'E') {
+    const d = sub(toW(x, y), points().O);
+    turn = Math.atan2(d[1], d[0]) * 180 / Math.PI;
+  } else P[drag] = toW(x, y);
+  draw();
+});
+cv.addEventListener('pointerup', () => drag = null);
+document.getElementById('labels').onchange = draw;
+document.getElementById('reset').onclick = () => { P = JSON.parse(JSON.stringify(init)); turn = initTurn; draw(); };
+window.addEventListener('resize', () => { resize(); draw(); });
+draw();
+</script>
+</body></html>
