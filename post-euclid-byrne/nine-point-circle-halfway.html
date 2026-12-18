@@ -77,10 +77,10 @@ function draw() {
   const { A, B, C, K, L, M, O, H, N, R, E, Q } = points();
   g.clearRect(0, 0, W, Ht);
 
-  // the statement's glyphs, H by the lines meeting it, drawn as the figure draws them
+  // the statement's glyphs, H by the heights that meet there, drawn as the figure draws them
   set('g-abc', refPoly([A, B, C], BLK, { baseline: 'bottom' }));
   set('g-hp', refLinePieces([[H, Q, RED], [Q, E, BLUE]])); set('g-hq', refLine(H, Q, RED));
-  set('g-h', refPoint(H, [[Q, RED], ...[A, K, B, L, C, M].map(p => [p, YEL, false, THIN])]));
+  set('g-h', refPoint(H, [A, K, B, L, C, M].map(p => [p, YEL, false, THIN])));
   set('g-about', refCircle(BLUE, { frame: [O, A], lines: [[A, B, BLK], [B, C, BLK], [C, A, BLK]] }));
   set('g-ring', refCircle(BLUE)); set('g-nine', refCircle(RED));
   document.getElementById('display').innerHTML =

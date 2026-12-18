@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nine Lines Halved</title>
+<title>Nine Lines Doubled</title>
 <style>
   body { font: 17px "New Computer Modern", "Latin Modern Roman", "CMU Serif", Georgia, serif;
          margin: 0; padding: 24px 16px; background: #fff; color: #000; }
@@ -21,19 +21,17 @@
 </style></head>
 <body>
 <main>
-  <h1>The Nine-Point Circle, Nine Lines Halved (1821)</h1>
+  <h1>The Nine-Point Circle, Nine Lines Doubled (1821)</h1>
   <p class="credit">a corollary to Charles-Julien Brianchon and Jean-Victor Poncelet, 1821</p>
   <div class="statement">
-    <p>In any triangle with all its angles acute, the lines from the point
-    <span class="g-h"></span> where the heights meet, through the nine points of
-    the nine-point circle, to the circle about the triangle are each cut in half by the
-    nine-point circle:</p>
+    <p>In any triangle <span id="g-abc"></span>, draw the lines from the point <span class="g-h"></span> where the heights
+    meet to the nine points of the nine-point circle <span id="g-nine"></span>,</p>
     <ul>
-      <li><span class="bullet" id="g-feet"></span>the lines through the feet of the heights;</li>
-      <li><span class="bullet" id="g-mid"></span>the lines through the middle points of the sides;</li>
-      <li><span class="bullet" id="g-up"></span>the lines through the middle points from the corners
-      to the <span class="g-h"></span>.</li>
+      <li><span class="bullet" id="g-mid"></span>the middle points of the sides,</li>
+      <li><span class="bullet" id="g-feet"></span>the feet of the heights,</li>
+      <li><span class="bullet" id="g-up"></span>the middle points of the lines from the corners to <span class="g-h"></span>,</li>
     </ul>
+    <p>and extend each by its own length. The nine ends all lie on the circle <span id="g-about"></span> about the triangle.</p>
   </div>
   <canvas id="c" width="900" height="600" data-figure-width="600"></canvas>
   <div class="controls">
@@ -48,19 +46,16 @@
 </main>
 <script src="byrne.js"></script>
 <script>
+// Where this page differs from the book's: the nine points are dots, listed by kind, in the place of the book's three
+// equations, where the heights meet is a black dot, and the nine-point circle is thin.
 labelGap = 18;
 const S = 110, OX = 230, OY = 420;           // px per unit, where B sits on the canvas
 const init = { A: [0.45, 2.9], B: [0, 0], C: [4, 0] };
 let P = JSON.parse(JSON.stringify(init));
 
-const perp = p => [-p[1], p[0]];
-// the centre of the circle about the triangle, where two sides' perpendiculars through
-// their middle points meet (prop. IV.5)
-
-// the line from h through a nine point q, produced by its own length: it ends on the
-// circle about the triangle.  The half beyond q dashed, as on the page.
-function halved(h, q, col) { seg(h, q, col, PEN); seg(q, sub(mul(q, 2), h), col, PEN, DASH); }
-// where a foot falls beyond its side, the side produced to it, thin
+// the line from h to one of the nine points, q, and on by its own length, that half dashed, as in the book
+function doubled(h, q, col) { seg(h, q, col, PEN); seg(q, sub(mul(q, 2), h), col, PEN, DASH); }
+// where a foot falls beyond its side, the side extended to it, thin
 function produced(a, b, f) {
   const t = dot(sub(f, a), sub(b, a)) / dot(sub(b, a), sub(b, a));
   if (t < 0) seg(a, f, BLK, THIN); else if (t > 1) seg(b, f, BLK, THIN);
@@ -75,12 +70,14 @@ function draw() {
   const X = mid(A, H), Y = mid(B, H), Z = mid(C, H), N = mid(D, X);
   g.clearRect(0, 0, W, Ht);
   set('g-feet', refDot(RED)); set('g-mid', refDot(BLUE)); set('g-up', refDot(YEL)); set('g-h', refDot());
+  set('g-abc', refPoly([A, B, C], BLK, { baseline: 'bottom' })); set('g-nine', refCircle(BLK, { thin: true }));
+  set('g-about', refCircle(BLK, { dash: true, frame: [O, A], lines: [[A, B, BLK], [B, C, BLK], [C, A, BLK]] }));
 
-  // the two circles, the lines from H, the sides over them
-  ring(O, len(sub(A, O)), BLK, THIN); ring(N, len(sub(D, N)), BLK, THIN);
-  [K, L, M].forEach(q => halved(H, q, RED));
-  [D, E, F].forEach(q => halved(H, q, BLUE));
-  [X, Y, Z].forEach(q => halved(H, q, YEL));
+  // the two circles, the outer one dashed, the nine-point circle thin; the lines from H; the sides over them
+  ring(O, len(sub(A, O)), BLK, PEN, DASH); ring(N, len(sub(D, N)), BLK, THIN);
+  [K, L, M].forEach(q => doubled(H, q, RED));
+  [D, E, F].forEach(q => doubled(H, q, BLUE));
+  [X, Y, Z].forEach(q => doubled(H, q, YEL));
   produced(B, C, K); produced(C, A, L); produced(A, B, M);
   seg(A, B, BLK, PEN); seg(B, C, BLK, PEN); seg(C, A, BLK, PEN);
 
